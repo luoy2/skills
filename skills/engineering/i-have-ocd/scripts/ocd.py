@@ -164,6 +164,15 @@ def role_guard(actor, role, write):
         raise Forbidden("UNKNOWN_ROLE")
 
 
+def connect_existing(path, write, **options):
+    """Open an existing database. Reads open read-write and refuse writes with query_only: some SQLite builds
+    (Apple's) cannot open a WAL database with mode=ro while its -shm and -wal files are absent."""
+    db = sqlite3.connect(path.as_uri() + "?mode=rw", uri=True, **options)
+    if not write:
+        db.execute("PRAGMA query_only=ON")
+    return db
+
+
 class Store:
     def __init__(self, project, actor_id="", by="", home=None):
         self.project, self.actor_id, self.by = project, actor_id, by
@@ -208,8 +217,7 @@ class Store:
             if self.view.exists():
                 raise Unavailable("MIGRATION_REQUIRED")
             self.create()
-        self.db = sqlite3.connect(self.path.as_uri() + ("?mode=rw" if write else "?mode=ro"), uri=True,
-                                  timeout=BUSY_SECONDS, isolation_level=None)
+        self.db = connect_existing(self.path, write, timeout=BUSY_SECONDS, isolation_level=None)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA foreign_keys=ON")
         schema = self.db.execute("PRAGMA user_version").fetchone()[0]
@@ -1071,7 +1079,7 @@ def legacy_snapshot(db, origin_store_id=None):
 def read_backup(path, destination=None):
     if not path.exists():
         raise Unavailable("MIGRATION_SOURCE_MISSING")
-    source = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=BUSY_SECONDS)
+    source = connect_existing(path, False, timeout=BUSY_SECONDS)
     backup = sqlite3.connect(destination or ":memory:")
     backup.row_factory = sqlite3.Row
     try:
@@ -1159,7 +1167,7 @@ def migrate(store, action, source, mapping, expected_revision, request_id, role)
     if source != store.path:
         raise Invalid("MIGRATE_SOURCE_MUST_BE_TARGET")
     # Refuse a cutover that raced the read-only snapshot.
-    check = sqlite3.connect(source.as_uri() + "?mode=ro", uri=True)
+    check = connect_existing(source, False)
     schema = check.execute("PRAGMA user_version").fetchone()[0]
     check.close()
     if schema != 1:

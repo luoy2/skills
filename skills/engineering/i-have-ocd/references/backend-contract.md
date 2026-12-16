@@ -272,8 +272,8 @@ for apply.
 
 Stop old writers before an authorized cutover. Run `migrate plan --mapping FILE`
 read-only first, optionally specifying `--source DB`. The default source is the
-selected project's database. It uses a normal read-only connection plus SQLite
-backup into a consistent snapshot; it never copies a live database file or uses
+selected project's database. It uses a connection that refuses writes
+(`PRAGMA query_only`) plus SQLite backup into a consistent snapshot; it never copies a live database file or uses
 `immutable=1`. Plan writes only stdout. Start with `{"items":[]}` to obtain each
 legacy ID, old version, raw row hash, source store ID, revision and Markdown diff.
 

@@ -384,6 +384,30 @@ def test_unavailable_missing_damaged_and_locked_are_not_empty(api, home, ocd, mo
         writer.rollback()
 
 
+def test_reads_open_a_wal_store_without_its_side_files_and_still_cannot_write(api, home, ocd):
+    # Some SQLite builds (Apple's) cannot open a WAL database with mode=ro when -shm and -wal are absent.
+    item = create(api)
+    db_path = home / "sample.db"
+
+    def drop_side_files():
+        with sqlite3.connect(db_path) as db:
+            db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        for suffix in ("-shm", "-wal"):
+            Path(f"{db_path}{suffix}").unlink(missing_ok=True)
+
+    drop_side_files()
+    assert [row["id"] for row in ok(api, "list")["items"]] == [item["id"]]
+    drop_side_files()
+    store = ocd.Store("sample", "actor-a").open()
+    try:
+        with pytest.raises(sqlite3.OperationalError, match="readonly"):
+            store.db.execute("UPDATE meta SET value='x' WHERE key='revision'")
+    finally:
+        store.close()
+    drop_side_files()
+    ocd.read_backup(db_path).close()
+
+
 def test_urgent_receipts_keep_first_notification_and_do_not_wait_for_review(api):
     item = create(api)
     item = ok(api, "urgent", {"item_id": item["id"], "action": "raise", "facts": "Probe detected lost writes", "pending_verification": "Impact not measured",
