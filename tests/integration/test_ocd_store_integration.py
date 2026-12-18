@@ -1,7 +1,9 @@
 """Real CLI, concurrent processes, crash recovery and format-1 migration, all in temp stores."""
+import copy
 import hashlib
 import json
 import os
+import shutil
 import signal
 import sqlite3
 import subprocess
@@ -200,9 +202,26 @@ def make_mapping(home, environment):
     return path, plan, mapping
 
 
-def test_real_format_one_migration_retains_history_and_old_client_is_fenced(tmp_path):
-    helper, environment = old_store(tmp_path)
-    path, plan, mapping = make_mapping(tmp_path, environment)
+@pytest.fixture(scope="module")
+def format1(tmp_path_factory):
+    """One format-1 store written by the old client, and its mapping from one read-only plan."""
+    home = tmp_path_factory.mktemp("format-1")
+    helper, environment = old_store(home)
+    _, plan, mapping = make_mapping(home, environment)
+    return home, helper, plan, mapping
+
+
+def copy_old_store(home, format1):
+    """Give a test its own copy of the format-1 store, so each one migrates bytes no other test touched."""
+    source, helper, plan, mapping = format1
+    shutil.copytree(source / "state", home / "state")
+    path = home / "mapping.json"
+    path.write_text(json.dumps(mapping))
+    return helper, env(home, I_HAVE_OCD_BY="actor-a"), path, plan, copy.deepcopy(mapping)
+
+
+def test_real_format_one_migration_retains_history_and_old_client_is_fenced(tmp_path, format1):
+    helper, environment, path, plan, mapping = copy_old_store(tmp_path, format1)
     db_path = tmp_path / "state/sample.db"
     before = db_path.read_bytes()
     code, planned, err = run(["migrate", "plan", "--mapping", path], environment)
@@ -238,8 +257,8 @@ def test_real_format_one_migration_retains_history_and_old_client_is_fenced(tmp_
         assert db.execute("SELECT count(*) FROM items").fetchone()[0] == 4
 
 
-def test_migration_reads_live_wal_and_refuses_unmapped_markdown(tmp_path):
-    _, environment = old_store(tmp_path)
+def test_migration_reads_live_wal_and_refuses_unmapped_markdown(tmp_path, format1):
+    environment = copy_old_store(tmp_path, format1)[1]
     db_path = tmp_path / "state/sample.db"
     writer = sqlite3.connect(db_path)
     try:
@@ -263,9 +282,8 @@ def test_migration_reads_live_wal_and_refuses_unmapped_markdown(tmp_path):
         writer.close()
 
 
-def test_bad_mapping_rolls_back_every_schema_and_history_change(tmp_path):
-    _, environment = old_store(tmp_path)
-    path, plan, mapping = make_mapping(tmp_path, environment)
+def test_bad_mapping_rolls_back_every_schema_and_history_change(tmp_path, format1):
+    _, environment, path, plan, mapping = copy_old_store(tmp_path, format1)
     mapping["items"][-1]["closure"]["kind"] = "transferred"
     path.write_text(json.dumps(mapping))
     code, result, _ = run(["migrate", "apply", "--mapping", path, "--expected-revision", plan["revision"], "--request-id", "apply"], environment)
@@ -276,9 +294,8 @@ def test_bad_mapping_rolls_back_every_schema_and_history_change(tmp_path):
         assert not db.execute("SELECT name FROM sqlite_master WHERE name='concerns'").fetchall()
 
 
-def test_api_migration_uses_the_same_role_cas_and_replay_checks(tmp_path):
-    _, environment = old_store(tmp_path)
-    _, plan, mapping = make_mapping(tmp_path, environment)
+def test_api_migration_uses_the_same_role_cas_and_replay_checks(tmp_path, format1):
+    _, environment, _, plan, mapping = copy_old_store(tmp_path, format1)
     data = {"mapping": mapping}
     child = env(tmp_path, I_HAVE_OCD_CHILD="1")
     assert api(tmp_path, child, "migrate.apply", data, expected={"revision": plan["revision"]}, request_id="api-migration")[0] == 4
@@ -291,9 +308,8 @@ def test_api_migration_uses_the_same_role_cas_and_replay_checks(tmp_path):
 
 
 @pytest.mark.parametrize("when", ["before", "after"])
-def test_migration_crash_is_atomic_and_can_resume(tmp_path, when):
-    _, environment = old_store(tmp_path)
-    path, plan, _ = make_mapping(tmp_path, environment)
+def test_migration_crash_is_atomic_and_can_resume(tmp_path, format1, when):
+    _, environment, path, plan, _ = copy_old_store(tmp_path, format1)
     argv = ["migrate", "apply", "--mapping", str(path), "--expected-revision", str(plan["revision"]), "--request-id", "crash-migrate"]
     process = subprocess.run([sys.executable, "-c", KILLER, str(SCRIPT), when, *argv], env=environment,
                              capture_output=True, text=True, timeout=60)
