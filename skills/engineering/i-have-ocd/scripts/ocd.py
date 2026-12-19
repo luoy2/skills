@@ -10,6 +10,7 @@ JSON is the default. Exit codes: 0 success, 1 unavailable, 2 invalid,
 """
 import argparse
 import difflib
+import functools
 import hashlib
 import json
 import os
@@ -1340,6 +1341,7 @@ class Parser(argparse.ArgumentParser):
         raise Invalid("CLI_ARGUMENTS", detail=message)
 
 
+@functools.cache
 def build_parser():
     parser = Parser(description=__doc__)
     common = Parser(add_help=False)
@@ -1348,8 +1350,8 @@ def build_parser():
     common.add_argument("--role", choices=("parent", "child"), default=argparse.SUPPRESS)
     common.add_argument("--text", action="store_true", default=argparse.SUPPRESS)
     parser.add_argument("--project", default=None)
-    parser.add_argument("--actor-id", default=os.environ.get("I_HAVE_OCD_ACTOR_ID", ""))
-    parser.add_argument("--by", default=os.environ.get("I_HAVE_OCD_BY", ""))
+    parser.add_argument("--actor-id", default=None)
+    parser.add_argument("--by", default=None)
     parser.add_argument("--role", choices=("parent", "child"), default="parent")
     parser.add_argument("--text", action="store_true")
     sub = parser.add_subparsers(dest="command", required=True, parser_class=Parser)
@@ -1490,6 +1492,11 @@ def main(argv=None):
         if any(v in {"park", "count", "decide", "done", "drop", "import-md"} for v in argv[:1]):
             raise Invalid("CLIENT_UPGRADE_REQUIRED")
         args = build_parser().parse_args(argv)
+        # Read here, not as parser defaults: the parser outlives one call.
+        if args.actor_id is None:
+            args.actor_id = os.environ.get("I_HAVE_OCD_ACTOR_ID", "")
+        if args.by is None:
+            args.by = os.environ.get("I_HAVE_OCD_BY", "")
         backend_guard()
         store = Store(project_name(args.project), args.actor_id, args.by)
         if args.op == "backend.bind":
