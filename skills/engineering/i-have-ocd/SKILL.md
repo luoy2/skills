@@ -48,8 +48,14 @@ parent and do not write this store, route work, or open a human review.
 5. Keep responsibility, delivery, human decisions and work completion separate.
    A route offer leaves responsibility with the sender until an acceptance
    receipt names the new owner and owning record. Delivery or an ACK is not
-   acceptance. A human answer names one decision ID and its evidence; forwarding
-   it links that answer instead of making another decision.
+   acceptance. When the responsible session has ended, a live session may take
+   over an idle item with evidence; takeover answers no decision, and closure
+   still needs the normal lease and evidence. A session ending is not evidence
+   that a choice no longer exists, so a taken-over item's pending question is
+   answered by the owner, never withdrawn on that ground. When takeover cancels
+   an offer, tell its target (`cancelled_handoff_target`). A human answer names
+   one decision ID and its evidence; forwarding it links that answer instead of
+   making another decision.
 6. A pending human decision needs one unresolved choice, why existing authority
    is insufficient, feasible options with costs, a recommendation, and the
    consequence of not deciding. Do not ask the human who should handle ordinary

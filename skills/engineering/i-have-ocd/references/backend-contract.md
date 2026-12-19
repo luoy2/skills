@@ -127,8 +127,29 @@ original ID. A prior routing or scheduling receipt is not a verified fix.
   Only the named target can accept, with the offer version, owning record and
   `receipt={kind:accepted,ref,responsibility}`. Local delivery is always `manual`.
   There is at most one active offer per concern. Reject or cancel restores owned
-  routing. Cancel requires the sender's lease. None of these operations answers
-  or deletes a decision.
+  routing. Cancel requires the sender's lease; the one exception is takeover,
+  below, which cancels the absent sender's offer. None of these operations
+  answers or deletes a decision.
+- Takeover moves responsibility from an actor that no longer acts. The caller
+  supplies reason, evidence and optional `authorization_ref`. It is refused for
+  a closed or merged item (`ITEM_NOT_ACTIVE`), an unexpired lease held by another
+  actor, the previous one included (`LEASE_HELD`), a caller already responsible
+  (`ALREADY_RESPONSIBLE`), an offer naming the caller (`USE_ROUTE_ACCEPT`), an
+  event by any other actor naming the item within `idle_minutes`
+  (`ITEM_NOT_IDLE`), and any event by the previous responsible actor anywhere in
+  the store within `idle_minutes` (`PREVIOUS_ACTOR_ACTIVE`). The default is 1440;
+  with `authorization_ref` the period may be shortened, never below 60, the
+  default lease length (`IDLE_OVERRIDE_NEEDS_AUTHORIZATION` without one). Values
+  outside 60 to 525600 are refused (`INVALID_IDLE_MINUTES`). An outstanding offer
+  to someone else is cancelled in the same transaction, and the record names its
+  target so the caller can tell that actor. On an urgent item the caller becomes
+  the responder and the first notification stays. Success makes the caller
+  responsible, sets routing to `owned` and records previous and new actor,
+  reason, evidence, authorization and both last-activity times in history.
+  Decisions stay unchanged; the caller's own lease stays valid. Closure still
+  uses `take` and `close`. A session ending is not evidence that a choice no
+  longer exists, so a taken-over item's pending question is answered by the
+  owner, never withdrawn on that ground.
 - Each decision has question, owner-only reason, authority reference, feasible
   options with costs, recommended option, inaction consequence, version, current
   ruling, reopen condition and optional supersedes. States are `owner_pending`,
@@ -224,6 +245,7 @@ Every write below requires `--request-id R`.
 | review present / finish ID --data FILE | expected review, token/fence | presentation_ref and optional decision_ids / finish_ref |
 | urgent ID --data FILE | expected item | raise or notified payload |
 | close ID --data FILE | expected item, token/fence | Closure kind and evidence |
+| takeover ID --data FILE | expected item | reason, evidence, optional authorization_ref and idle_minutes |
 | merge FROM --into TO --data FILE | expected-from-version, expected-to-version; from/to-token and from/to-fence | evidence_ref, reason |
 | history --after-event E --cursor C | Read | Bounded events |
 | render | Explicit write | Generates Markdown; never absorbs edits |

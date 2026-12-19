@@ -28,6 +28,9 @@ CONTRACT = "i-have-ocd/1"
 SCHEMA_VERSION = 2
 BUSY_SECONDS = 10.0
 PAGE_SIZE = 100
+TAKEOVER_IDLE_MINUTES = 1440
+TAKEOVER_MIN_IDLE_MINUTES = 60  # the default lease length
+TAKEOVER_MAX_IDLE_MINUTES = 525600
 JSON_TABLES = ("concerns", "decisions", "rulings", "handoffs", "reviews", "leases", "main_lines")
 SCHEMA = (
     "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
@@ -42,7 +45,7 @@ READ_OPS = {"capabilities", "show", "find", "list", "history", "main.get", "revi
 WRITE_OPS = {"intake", "link", "add_source", "main.set", "lease.acquire", "lease.renew", "lease.release",
              "route.offer", "route.accept", "route.reject", "route.cancel", "route.receipt", "decision.propose",
              "decision.link", "decision.answer", "decision.later", "decision.reopen", "decision.withdraw",
-             "review.start", "review.present", "review.finish", "urgent", "close", "merge", "import.apply", "migrate.apply", "render"}
+             "review.start", "review.present", "review.finish", "urgent", "close", "merge", "takeover", "import.apply", "migrate.apply", "render"}
 EXPECTED = {"intake": (), "link": (), "main.set": ("main",), "add_source": ("item",),
             "lease.acquire": ("item",), "lease.renew": ("item",), "lease.release": ("item",),
             "route.offer": ("item",), "route.accept": ("handoff",), "route.reject": ("handoff",),
@@ -50,7 +53,7 @@ EXPECTED = {"intake": (), "link": (), "main.set": ("main",), "add_source": ("ite
             "decision.link": ("item", "decision"), "decision.answer": ("decision",), "decision.later": ("decision",),
             "decision.reopen": ("decision",), "decision.withdraw": ("decision",), "review.start": (),
             "review.present": ("review",), "review.finish": ("review",), "urgent": ("item",),
-            "close": ("item",), "merge": ("from_item", "to_item"), "import.apply": ("revision",), "migrate.apply": ("revision",), "render": ()}
+            "close": ("item",), "merge": ("from_item", "to_item"), "takeover": ("item",), "import.apply": ("revision",), "migrate.apply": ("revision",), "render": ()}
 
 
 class Failure(Exception):
@@ -653,6 +656,8 @@ class Store:
                 item = self.change("concerns", item, sources=combined)
             return {"item": self.public(item)}
         self.active(item)
+        if op == "takeover":
+            return self.takeover(item, data)
         if op.startswith("lease."):
             if op == "lease.acquire":
                 lease = self.acquire("concern", item["id"], data.get("ttl_minutes", 60))
@@ -717,6 +722,52 @@ class Store:
         else:
             raise Invalid("UNKNOWN_OP")
         return {"item": self.public(item)}
+
+    def takeover(self, item, data):
+        # Offer and acceptance need the responsible actor; this moves responsibility from one that no longer acts.
+        require(data, "reason", "evidence")
+        idle = data.get("idle_minutes", TAKEOVER_IDLE_MINUTES)
+        if type(idle) is not int or not TAKEOVER_MIN_IDLE_MINUTES <= idle <= TAKEOVER_MAX_IDLE_MINUTES:
+            raise Invalid("INVALID_IDLE_MINUTES", current={"minimum": TAKEOVER_MIN_IDLE_MINUTES, "maximum": TAKEOVER_MAX_IDLE_MINUTES})
+        authorization = data.get("authorization_ref")
+        if authorization is not None:
+            text(authorization, "authorization_ref")
+        elif idle < TAKEOVER_IDLE_MINUTES:
+            raise Invalid("IDLE_OVERRIDE_NEEDS_AUTHORIZATION")
+        previous = item["responsible_actor"]
+        if previous == self.actor_id:
+            raise Conflict("ALREADY_RESPONSIBLE", current=self.public(item))
+        lease = self.get("leases", self.lease_id("concern", item["id"]), False)
+        if lease and lease["holder"] != self.actor_id and lease["expires_at"] > iso(utcnow()):
+            raise Conflict("LEASE_HELD", current=redact(lease))
+        offer = next((h for h in self.rows("handoffs") if h["state"] == "offered" and h["concern_id"] == item["id"]), None)
+        if offer and offer["to_actor"] == self.actor_id:
+            raise Conflict("USE_ROUTE_ACCEPT", current=redact(offer))
+        cutoff = iso(utcnow() - timedelta(minutes=idle))
+        # Any other actor's event naming the item (as a JSON string) counts as activity.
+        last = self.db.execute("SELECT max(json_extract(data, '$.at')) FROM events WHERE instr(data, ?) > 0 "
+                               "AND json_extract(data, '$.actor.id') IS NOT ?", (canonical(item["id"]), self.actor_id)).fetchone()[0]
+        if last and last > cutoff:
+            raise Conflict("ITEM_NOT_IDLE", current={**self.public(item), "last_activity_at": last})
+        # The previous actor acting anywhere in the store means it still acts.
+        previous_last = self.db.execute("SELECT max(json_extract(data, '$.at')) FROM events "
+                                        "WHERE json_extract(data, '$.actor.id') = ?", (previous,)).fetchone()[0]
+        if previous_last and previous_last > cutoff:
+            raise Conflict("PREVIOUS_ACTOR_ACTIVE", current={**self.public(item), "previous_actor": previous,
+                                                             "previous_actor_last_activity_at": previous_last})
+        if offer:
+            offer = self.change("handoffs", offer, state="cancelled", reason="takeover: " + data["reason"])
+        record = {"previous_actor": previous, "new_actor": self.actor_id, "reason": data["reason"],
+                  "evidence": data["evidence"], "authorization_ref": authorization, "idle_minutes": idle,
+                  "last_activity_at": last, "previous_actor_last_activity_at": previous_last,
+                  "cancelled_handoff_id": offer["id"] if offer else None,
+                  "cancelled_handoff_target": offer["to_actor"] if offer else None}
+        changes = {"responsible_actor": self.actor_id, "routing": {"state": "owned"}}
+        if item["urgency"].get("level") == "urgent":
+            # The first notification stays; only the current responder moves.
+            changes["urgency"] = {**item["urgency"], "responder": self.actor_id}
+        item = self.change("concerns", item, **changes)
+        return {"item": self.public(item), "takeover": record, **({"handoff": offer} if offer else {})}
 
     def merge(self, data, expected, proofs):
         source = self.cas(self.get("concerns", data.get("from_item")), expected["from_item"])
@@ -1362,6 +1413,7 @@ def build_parser():
                 p.add_argument("--expected-decision-version", required=True, type=int)
     command("urgent", "urgent", data=True, identity="item_id", version="item", write=True)
     command("close", "close", data=True, identity="item_id", version="item", held=True, write=True)
+    command("takeover", "takeover", data=True, identity="item_id", version="item", write=True)
     p = command("merge", "merge", data=True, identity="from_item", write=True)
     p.add_argument("--into", dest="to_item", required=True)
     for side in ("from", "to"):
