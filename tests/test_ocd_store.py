@@ -485,6 +485,19 @@ def test_obsolete_commands_require_client_upgrade(ocd, home, capsys, command):
     assert not (home / "sample.db").exists()
 
 
+def test_environment_identity_is_read_on_every_call(ocd, home, capsys, monkeypatch):
+    for n, (actor, by, flags) in enumerate((("actor-a", "Ann", []), ("actor-b", "Bo", []),
+                                            ("actor-b", "Bo", ["--actor-id", "actor-c", "--by", "Cy"]))):
+        monkeypatch.setenv("I_HAVE_OCD_ACTOR_ID", actor)
+        monkeypatch.setenv("I_HAVE_OCD_BY", by)
+        assert ocd.main([*flags, "main", "set", "--title", "T", "--done-when", "D", "--expected-version", "0",
+                         "--request-id", f"set-{n}"]) == 0
+    capsys.readouterr()
+    assert ocd.main(["history"]) == 0
+    assert [event["actor"] for event in json.loads(capsys.readouterr().out)["result"]["events"]] == [
+        {"id": "actor-a", "by": "Ann"}, {"id": "actor-b", "by": "Bo"}, {"id": "actor-c", "by": "Cy"}]
+
+
 def advance(ocd, monkeypatch, hours):
     later = ocd.utcnow() + timedelta(hours=hours)
     monkeypatch.setattr(ocd, "utcnow", lambda: later)
