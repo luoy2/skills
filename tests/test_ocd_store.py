@@ -483,3 +483,122 @@ def test_obsolete_commands_require_client_upgrade(ocd, home, capsys, command):
     assert ocd.main([command]) == 2
     assert json.loads(capsys.readouterr().out)["error"]["reason"] == "CLIENT_UPGRADE_REQUIRED"
     assert not (home / "sample.db").exists()
+
+
+def advance(ocd, monkeypatch, hours):
+    later = ocd.utcnow() + timedelta(hours=hours)
+    monkeypatch.setattr(ocd, "utcnow", lambda: later)
+
+
+def absent(api, n=1):
+    return ok(api, "intake", finding(n, actor="actor-b"), actor="actor-b")["item"]
+
+
+def takeover(item, **extra):
+    return {"item_id": item["id"], "reason": "Responsible session ended", "evidence": "Session log shows exit",
+            "authorization_ref": "owner-ruling-1", **extra}
+
+
+def test_takeover_moves_responsibility_and_the_normal_close_path_follows(api, ocd, monkeypatch):
+    item = absent(api)
+    result = ok(api, "decision.propose", {"item_id": item["id"], **choice()}, {"item": item["version"]}, actor="actor-b")
+    item, decision = result["item"], result["decision"]
+    closure = {"item_id": item["id"], "kind": "resolved", "ref": "fix", "evidence": "Probe passes"}
+    advance(ocd, monkeypatch, 25)
+    lease = take(api, item)
+    assert api("close", closure, {"item": item["version"]}, lease=lease)[1]["error"]["reason"] == "NOT_RESPONSIBLE_ACTOR"
+    moved = ok(api, "takeover", takeover(item), {"item": item["version"]}, request_id="takeover-1")
+    taken = moved["item"]
+    assert taken["responsible_actor"] == "actor-a" and taken["routing"] == {"state": "owned"}
+    assert taken["version"] == item["version"] + 1 and taken["needs_owner"]
+    assert taken["decisions"][0]["id"] == decision["id"] and taken["decisions"][0]["state"] == "owner_pending"
+    assert moved["takeover"]["previous_actor"] == "actor-b" and moved["takeover"]["new_actor"] == "actor-a"
+    code, replay = api("takeover", takeover(item), {"item": item["version"]}, request_id="takeover-1")
+    assert code == 0 and replay["replayed"] and replay["result"] == moved
+    code, reused = api("takeover", takeover(item, reason="Other"), {"item": item["version"]}, request_id="takeover-1")
+    assert code == 3 and reused["error"]["reason"] == "REQUEST_ID_REUSED"
+    history = ok(api, "show", {"item_id": item["id"], "history": True})["history"]
+    event = [e for e in history if e["op"] == "takeover"]
+    assert len(event) == 1 and event[0]["actor"]["id"] == "actor-a"
+    assert {k: event[0]["detail"]["result"]["takeover"][k] for k in ("previous_actor", "new_actor", "reason", "evidence", "authorization_ref")} == \
+        {"previous_actor": "actor-b", "new_actor": "actor-a", "reason": "Responsible session ended",
+         "evidence": "Session log shows exit", "authorization_ref": "owner-ruling-1"}
+    # The caller's own lease survives the takeover and now serves the normal close path.
+    assert api("close", {**closure, "kind": "resolved"}, {"item": taken["version"]}, lease=lease)[1]["error"]["reason"] == "UNANSWERED_DECISION"
+    ok(api, "decision.answer", {"decision_id": decision["id"], "option_id": "keep", "answer_ref": "owner-answer", "ruling_id": "ruling-t"}, {"decision": 1})
+    closed = ok(api, "close", closure, {"item": taken["version"]}, lease=lease)["item"]
+    assert closed["lifecycle"] == "closed" and closed["closure"]["kind"] == "resolved"
+
+
+def test_takeover_refusals_are_named(api, ocd, monkeypatch):
+    item = absent(api)
+    def refused(target, data=None, actor="actor-a", version=None):
+        code, error = api("takeover", data or takeover(target), {"item": target["version"] if version is None else version}, actor=actor)
+        return code, error["error"]["reason"]
+    assert refused(item) == (3, "ITEM_NOT_IDLE")
+    assert refused(item, takeover(item, idle_minutes=0, authorization_ref=None)) == (2, "IDLE_OVERRIDE_NEEDS_AUTHORIZATION")
+    assert refused(item, {"item_id": item["id"], "evidence": "log"}) == (2, "MISSING_REASON")
+    assert refused(item, takeover(item, evidence=" ")) == (2, "MISSING_EVIDENCE")
+    assert refused(item, actor="actor-b") == (3, "ALREADY_RESPONSIBLE")
+    take(api, item, actor="actor-c")
+    advance(ocd, monkeypatch, 0.5)
+    assert refused(item, takeover(item, idle_minutes=0)) == (3, "LEASE_HELD")
+    advance(ocd, monkeypatch, 25)
+    assert refused(item, version=item["version"] + 1) == (3, "STALE_VERSION")
+    assert ok(api, "takeover", takeover(item), {"item": item["version"]})["item"]["responsible_actor"] == "actor-a"
+    closed = absent(api, 2)
+    ok(api, "close", {"item_id": closed["id"], "kind": "not_applicable", "ref": "scope", "evidence": "Removed"},
+       {"item": closed["version"]}, lease=take(api, closed, actor="actor-b"), actor="actor-b")
+    a, b = absent(api, 3), absent(api, 4)
+    ok(api, "merge", {"from_item": a["id"], "to_item": b["id"], "evidence_ref": "same", "reason": "Same occurrence"},
+       {"from_item": a["version"], "to_item": b["version"]},
+       leases={"from_item": take(api, a, actor="actor-b"), "to_item": take(api, b, actor="actor-b")}, actor="actor-b")
+    advance(ocd, monkeypatch, 50)
+    assert refused(shown(api, closed)) == (3, "ITEM_NOT_ACTIVE")
+    merged = ok(api, "history")["events"]
+    source = next(e["detail"]["result"]["from_item"] for e in merged if e["op"] == "merge")
+    assert refused(source) == (3, "ITEM_NOT_ACTIVE")
+
+
+def test_takeover_idle_period_counts_other_actors_and_shortens_only_with_authorization(api, ocd, monkeypatch):
+    item = absent(api)
+    advance(ocd, monkeypatch, 25)
+    source = {"item_id": item["id"], "sources": [{"ref": "triage-1", "evidence": "Duplicate of a fixed record"}]}
+    item = ok(api, "add_source", source, {"item": item["version"]})["item"]
+    assert api("takeover", takeover(item), {"item": item["version"]})[0] == 0
+    other = absent(api, 2)
+    advance(ocd, monkeypatch, 26)
+    ok(api, "add_source", {**source, "item_id": other["id"]}, {"item": other["version"]}, actor="actor-c")
+    other = shown(api, other)
+    code, error = api("takeover", takeover(other), {"item": other["version"]})
+    assert code == 3 and error["error"]["reason"] == "ITEM_NOT_IDLE" and error["current"]["last_activity_at"]
+    moved = ok(api, "takeover", takeover(other, idle_minutes=0), {"item": other["version"]})
+    assert moved["takeover"]["idle_minutes"] == 0 and moved["item"]["responsible_actor"] == "actor-a"
+
+
+def test_takeover_cancels_an_offer_from_the_absent_actor_but_not_one_to_the_caller(api, ocd, monkeypatch):
+    offer = {"proposed_record": "task:reader", "authorization_ref": "existing-task", "instruction": "Own it"}
+    items = []
+    for n, target in ((1, "actor-c"), (2, "actor-a")):
+        item = absent(api, n)
+        lease = take(api, item, actor="actor-b")
+        items.append(ok(api, "route.offer", {"item_id": item["id"], "target": {"actor_id": target, "owner": "lane"}, **offer},
+                        {"item": item["version"]}, lease=lease, actor="actor-b"))
+    advance(ocd, monkeypatch, 25)
+    stale, mine = items
+    moved = ok(api, "takeover", takeover(stale["item"]), {"item": stale["item"]["version"]})
+    assert moved["handoff"]["state"] == "cancelled" and moved["takeover"]["cancelled_handoff_id"] == stale["handoff"]["id"]
+    assert moved["item"]["routing"] == {"state": "owned"}
+    code, error = api("takeover", takeover(mine["item"]), {"item": mine["item"]["version"]})
+    assert code == 3 and error["error"]["reason"] == "USE_ROUTE_ACCEPT"
+
+
+def test_takeover_cli_round_trip(ocd, home, capsys, api, monkeypatch):
+    item = absent(api)
+    path = home / "takeover.json"
+    path.write_text(json.dumps({"reason": "Session ended", "evidence": "Exit log", "authorization_ref": "owner-ruling-1", "idle_minutes": 0}))
+    argv = ["takeover", item["id"], "--expected-version", str(item["version"]), "--request-id", "cli-takeover", "--data", str(path)]
+    assert ocd.main(argv) == 0
+    first = json.loads(capsys.readouterr().out)
+    assert first["result"]["item"]["responsible_actor"] == "actor-a"
+    assert ocd.main(argv) == 0 and json.loads(capsys.readouterr().out)["replayed"]

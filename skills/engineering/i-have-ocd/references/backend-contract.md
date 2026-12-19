@@ -129,6 +129,18 @@ original ID. A prior routing or scheduling receipt is not a verified fix.
   There is at most one active offer per concern. Reject or cancel restores owned
   routing. Cancel requires the sender's lease. None of these operations answers
   or deletes a decision.
+- Takeover moves responsibility from an actor that no longer acts. The caller
+  supplies reason, evidence and optional `authorization_ref`. It is refused for
+  a closed or merged item (`ITEM_NOT_ACTIVE`), an unexpired lease held by another
+  actor (`LEASE_HELD`), a caller already responsible (`ALREADY_RESPONSIBLE`), an
+  offer naming the caller (`USE_ROUTE_ACCEPT`), and an event by any other actor
+  naming the item within `idle_minutes` (`ITEM_NOT_IDLE`). The default is 1440;
+  a shorter period requires `authorization_ref`
+  (`IDLE_OVERRIDE_NEEDS_AUTHORIZATION`). An outstanding offer to someone else is
+  cancelled in the same transaction. Success makes the caller responsible, sets
+  routing to `owned` and records previous and new actor, reason, evidence and
+  authorization in history. Decisions stay unchanged; the caller's own lease
+  stays valid. Closure still uses `take` and `close`.
 - Each decision has question, owner-only reason, authority reference, feasible
   options with costs, recommended option, inaction consequence, version, current
   ruling, reopen condition and optional supersedes. States are `owner_pending`,
@@ -224,6 +236,7 @@ Every write below requires `--request-id R`.
 | review present / finish ID --data FILE | expected review, token/fence | presentation_ref and optional decision_ids / finish_ref |
 | urgent ID --data FILE | expected item | raise or notified payload |
 | close ID --data FILE | expected item, token/fence | Closure kind and evidence |
+| takeover ID --data FILE | expected item | reason, evidence, optional authorization_ref and idle_minutes |
 | merge FROM --into TO --data FILE | expected-from-version, expected-to-version; from/to-token and from/to-fence | evidence_ref, reason |
 | history --after-event E --cursor C | Read | Bounded events |
 | render | Explicit write | Generates Markdown; never absorbs edits |
