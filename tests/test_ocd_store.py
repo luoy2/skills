@@ -536,13 +536,13 @@ def test_takeover_refusals_are_named(api, ocd, monkeypatch):
         code, error = api("takeover", data or takeover(target), {"item": target["version"] if version is None else version}, actor=actor)
         return code, error["error"]["reason"]
     assert refused(item) == (3, "ITEM_NOT_IDLE")
-    assert refused(item, takeover(item, idle_minutes=0, authorization_ref=None)) == (2, "IDLE_OVERRIDE_NEEDS_AUTHORIZATION")
+    assert refused(item, takeover(item, idle_minutes=120, authorization_ref=None)) == (2, "IDLE_OVERRIDE_NEEDS_AUTHORIZATION")
     assert refused(item, {"item_id": item["id"], "evidence": "log"}) == (2, "MISSING_REASON")
     assert refused(item, takeover(item, evidence=" ")) == (2, "MISSING_EVIDENCE")
     assert refused(item, actor="actor-b") == (3, "ALREADY_RESPONSIBLE")
     take(api, item, actor="actor-c")
     advance(ocd, monkeypatch, 0.5)
-    assert refused(item, takeover(item, idle_minutes=0)) == (3, "LEASE_HELD")
+    assert refused(item, takeover(item, idle_minutes=60)) == (3, "LEASE_HELD")
     advance(ocd, monkeypatch, 25)
     assert refused(item, version=item["version"] + 1) == (3, "STALE_VERSION")
     assert ok(api, "takeover", takeover(item), {"item": item["version"]})["item"]["responsible_actor"] == "actor-a"
@@ -572,8 +572,11 @@ def test_takeover_idle_period_counts_other_actors_and_shortens_only_with_authori
     other = shown(api, other)
     code, error = api("takeover", takeover(other), {"item": other["version"]})
     assert code == 3 and error["error"]["reason"] == "ITEM_NOT_IDLE" and error["current"]["last_activity_at"]
-    moved = ok(api, "takeover", takeover(other, idle_minutes=0), {"item": other["version"]})
-    assert moved["takeover"]["idle_minutes"] == 0 and moved["item"]["responsible_actor"] == "actor-a"
+    code, error = api("takeover", takeover(other, idle_minutes=60), {"item": other["version"]})
+    assert code == 3 and error["error"]["reason"] == "ITEM_NOT_IDLE"
+    advance(ocd, monkeypatch, 1.5)
+    moved = ok(api, "takeover", takeover(other, idle_minutes=60), {"item": other["version"]})
+    assert moved["takeover"]["idle_minutes"] == 60 and moved["item"]["responsible_actor"] == "actor-a"
 
 
 def test_takeover_cancels_an_offer_from_the_absent_actor_but_not_one_to_the_caller(api, ocd, monkeypatch):
@@ -595,10 +598,91 @@ def test_takeover_cancels_an_offer_from_the_absent_actor_but_not_one_to_the_call
 
 def test_takeover_cli_round_trip(ocd, home, capsys, api, monkeypatch):
     item = absent(api)
+    advance(ocd, monkeypatch, 2)
     path = home / "takeover.json"
-    path.write_text(json.dumps({"reason": "Session ended", "evidence": "Exit log", "authorization_ref": "owner-ruling-1", "idle_minutes": 0}))
+    path.write_text(json.dumps({"reason": "Session ended", "evidence": "Exit log", "authorization_ref": "owner-ruling-1", "idle_minutes": 60}))
     argv = ["takeover", item["id"], "--expected-version", str(item["version"]), "--request-id", "cli-takeover", "--data", str(path)]
     assert ocd.main(argv) == 0
     first = json.loads(capsys.readouterr().out)
     assert first["result"]["item"]["responsible_actor"] == "actor-a"
     assert ocd.main(argv) == 0 and json.loads(capsys.readouterr().out)["replayed"]
+
+
+def test_takeover_refuses_a_previous_actor_active_elsewhere(api, ocd, monkeypatch):
+    item = absent(api)
+    advance(ocd, monkeypatch, 25)
+    other = absent(api, 2)
+    code, error = api("takeover", takeover(item), {"item": item["version"]})
+    assert code == 3 and error["error"]["reason"] == "PREVIOUS_ACTOR_ACTIVE"
+    assert error["current"]["previous_actor"] == "actor-b" and error["current"]["previous_actor_last_activity_at"]
+    ok(api, "add_source", {"item_id": other["id"], "sources": [{"ref": "triage-2", "evidence": "Seen again"}]},
+       {"item": other["version"]}, actor="actor-b")
+    advance(ocd, monkeypatch, 2)
+    assert api("takeover", takeover(item), {"item": item["version"]})[1]["error"]["reason"] == "PREVIOUS_ACTOR_ACTIVE"
+    moved = ok(api, "takeover", takeover(item, idle_minutes=60), {"item": item["version"]})
+    record = moved["takeover"]
+    assert record["previous_actor_last_activity_at"] < ocd.iso(ocd.utcnow() - timedelta(minutes=60))
+    assert record["previous_actor_last_activity_at"] > record["last_activity_at"]
+
+
+def test_takeover_refuses_while_the_previous_actor_holds_the_lease(api, ocd, monkeypatch):
+    item = absent(api)
+    advance(ocd, monkeypatch, 25)
+    take(api, item, actor="actor-b")
+    code, error = api("takeover", takeover(item), {"item": item["version"]})
+    assert code == 3 and error["error"]["reason"] == "LEASE_HELD" and error["current"]["holder"] == "actor-b"
+
+
+def test_takeover_without_authorization_uses_the_default_period(api, ocd, monkeypatch):
+    item = absent(api)
+    data = {k: v for k, v in takeover(item).items() if k != "authorization_ref"}
+    advance(ocd, monkeypatch, 23)
+    assert api("takeover", data, {"item": item["version"]})[1]["error"]["reason"] == "ITEM_NOT_IDLE"
+    advance(ocd, monkeypatch, 2)
+    moved = ok(api, "takeover", data, {"item": item["version"]})
+    assert moved["takeover"]["authorization_ref"] is None and moved["takeover"]["idle_minutes"] == 1440
+    assert moved["item"]["responsible_actor"] == "actor-a"
+
+
+@pytest.mark.parametrize("idle", [0, 59, 525601, 2 ** 31, 10 ** 10, "60", 60.0, True])
+def test_takeover_refuses_idle_minutes_out_of_range(api, idle):
+    item = absent(api)
+    code, error = api("takeover", takeover(item, idle_minutes=idle), {"item": item["version"]})
+    assert code == 2 and error["error"]["reason"] == "INVALID_IDLE_MINUTES"
+    assert error["current"] == {"minimum": 60, "maximum": 525600}
+
+
+def test_after_takeover_the_old_actor_and_the_cancelled_target_fail_by_name(api, ocd, monkeypatch):
+    item = absent(api)
+    offer = {"item_id": item["id"], "target": {"actor_id": "actor-c", "owner": "lane"}, "proposed_record": "task:reader",
+             "authorization_ref": "existing-task", "instruction": "Own it"}
+    offered = ok(api, "route.offer", offer, {"item": item["version"]}, lease=take(api, item, actor="actor-b"), actor="actor-b")
+    advance(ocd, monkeypatch, 25)
+    moved = ok(api, "takeover", takeover(offered["item"]), {"item": offered["item"]["version"]})
+    handoff, item = moved["handoff"], moved["item"]
+    assert moved["takeover"]["cancelled_handoff_target"] == "actor-c"
+    accept = {"handoff_id": handoff["id"], "offer_version": 1, "owning_record": "task:reader",
+              "receipt": {"kind": "accepted", "ref": "acceptance-1", "responsibility": "Own it"}}
+    code, error = api("route.accept", accept, {"handoff": handoff["version"]}, actor="actor-c")
+    assert code == 3 and error["error"]["reason"] == "HANDOFF_NOT_OFFERED"
+    lease = take(api, item, actor="actor-b")
+    item = shown(api, item)
+    closure = {"item_id": item["id"], "kind": "resolved", "ref": "fix", "evidence": "Probe passes"}
+    code, error = api("close", closure, {"item": item["version"]}, lease=lease, actor="actor-b")
+    assert code == 4 and error["error"]["reason"] == "NOT_RESPONSIBLE_ACTOR"
+    code, error = api("route.offer", {**offer, "item_id": item["id"]}, {"item": item["version"]}, lease=lease, actor="actor-b")
+    assert code == 4 and error["error"]["reason"] == "NOT_RESPONSIBLE_ACTOR"
+    assert shown(api, item)["responsible_actor"] == "actor-a"
+
+
+def test_takeover_of_an_urgent_item_moves_the_responder_and_keeps_the_first_notification(api, ocd, monkeypatch):
+    item = absent(api)
+    raised = {"item_id": item["id"], "action": "raise", "facts": "Probe detected lost writes", "pending_verification": "Impact not measured",
+              "consequence": "Records may be missing", "responder": "actor-b"}
+    item = ok(api, "urgent", raised, {"item": item["version"]}, actor="actor-b")["item"]
+    item = ok(api, "urgent", {"item_id": item["id"], "action": "notified", "notification_ref": "outward-reply-1"},
+              {"item": item["version"]}, actor="actor-b")["item"]
+    first = item["urgency"]["first_notification"]
+    advance(ocd, monkeypatch, 25)
+    urgency = ok(api, "takeover", takeover(item), {"item": item["version"]})["item"]["urgency"]
+    assert urgency["responder"] == "actor-a" and urgency["first_notification"] == first and urgency["level"] == "urgent"

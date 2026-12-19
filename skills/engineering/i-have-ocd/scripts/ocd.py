@@ -29,6 +29,8 @@ SCHEMA_VERSION = 2
 BUSY_SECONDS = 10.0
 PAGE_SIZE = 100
 TAKEOVER_IDLE_MINUTES = 1440
+TAKEOVER_MIN_IDLE_MINUTES = 60  # the default lease length
+TAKEOVER_MAX_IDLE_MINUTES = 525600
 JSON_TABLES = ("concerns", "decisions", "rulings", "handoffs", "reviews", "leases", "main_lines")
 SCHEMA = (
     "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
@@ -725,8 +727,8 @@ class Store:
         # Offer and acceptance need the responsible actor; this moves responsibility from one that no longer acts.
         require(data, "reason", "evidence")
         idle = data.get("idle_minutes", TAKEOVER_IDLE_MINUTES)
-        if type(idle) is not int or idle < 0:
-            raise Invalid("INVALID_IDLE_MINUTES")
+        if type(idle) is not int or not TAKEOVER_MIN_IDLE_MINUTES <= idle <= TAKEOVER_MAX_IDLE_MINUTES:
+            raise Invalid("INVALID_IDLE_MINUTES", current={"minimum": TAKEOVER_MIN_IDLE_MINUTES, "maximum": TAKEOVER_MAX_IDLE_MINUTES})
         authorization = data.get("authorization_ref")
         if authorization is not None:
             text(authorization, "authorization_ref")
@@ -738,20 +740,33 @@ class Store:
         lease = self.get("leases", self.lease_id("concern", item["id"]), False)
         if lease and lease["holder"] != self.actor_id and lease["expires_at"] > iso(utcnow()):
             raise Conflict("LEASE_HELD", current=redact(lease))
-        # Any other actor's event naming the item (as a JSON string) counts as activity.
-        last = self.db.execute("SELECT max(json_extract(data, '$.at')) FROM events WHERE instr(data, ?) > 0 "
-                               "AND json_extract(data, '$.actor.id') IS NOT ?", (json.dumps(item["id"]), self.actor_id)).fetchone()[0]
-        if last and last > iso(utcnow() - timedelta(minutes=idle)):
-            raise Conflict("ITEM_NOT_IDLE", current={**self.public(item), "last_activity_at": last})
         offer = next((h for h in self.rows("handoffs") if h["state"] == "offered" and h["concern_id"] == item["id"]), None)
         if offer and offer["to_actor"] == self.actor_id:
             raise Conflict("USE_ROUTE_ACCEPT", current=redact(offer))
+        cutoff = iso(utcnow() - timedelta(minutes=idle))
+        # Any other actor's event naming the item (as a JSON string) counts as activity.
+        last = self.db.execute("SELECT max(json_extract(data, '$.at')) FROM events WHERE instr(data, ?) > 0 "
+                               "AND json_extract(data, '$.actor.id') IS NOT ?", (canonical(item["id"]), self.actor_id)).fetchone()[0]
+        if last and last > cutoff:
+            raise Conflict("ITEM_NOT_IDLE", current={**self.public(item), "last_activity_at": last})
+        # The previous actor acting anywhere in the store means it still acts.
+        previous_last = self.db.execute("SELECT max(json_extract(data, '$.at')) FROM events "
+                                        "WHERE json_extract(data, '$.actor.id') = ?", (previous,)).fetchone()[0]
+        if previous_last and previous_last > cutoff:
+            raise Conflict("PREVIOUS_ACTOR_ACTIVE", current={**self.public(item), "previous_actor": previous,
+                                                             "previous_actor_last_activity_at": previous_last})
         if offer:
             offer = self.change("handoffs", offer, state="cancelled", reason="takeover: " + data["reason"])
         record = {"previous_actor": previous, "new_actor": self.actor_id, "reason": data["reason"],
                   "evidence": data["evidence"], "authorization_ref": authorization, "idle_minutes": idle,
-                  "last_activity_at": last, "cancelled_handoff_id": offer["id"] if offer else None}
-        item = self.change("concerns", item, responsible_actor=self.actor_id, routing={"state": "owned"})
+                  "last_activity_at": last, "previous_actor_last_activity_at": previous_last,
+                  "cancelled_handoff_id": offer["id"] if offer else None,
+                  "cancelled_handoff_target": offer["to_actor"] if offer else None}
+        changes = {"responsible_actor": self.actor_id, "routing": {"state": "owned"}}
+        if item["urgency"].get("level") == "urgent":
+            # The first notification stays; only the current responder moves.
+            changes["urgency"] = {**item["urgency"], "responder": self.actor_id}
+        item = self.change("concerns", item, **changes)
         return {"item": self.public(item), "takeover": record, **({"handoff": offer} if offer else {})}
 
     def merge(self, data, expected, proofs):
