@@ -15,6 +15,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install video tools for the offline report tests
+        run: |
+          if ! command -v ffmpeg || ! command -v ffprobe; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          command -v ffmpeg
+          command -v ffprobe
       # tests/integration/ holds the cases that start a process (git, grep, node or a child
       # python); the rest run in one process. This job runs both.
-      - run: uvx --python 3.12 pytest==9.1.1 -q tests
+      - run: uvx --python 3.12 pytest==9.1.1 -q -rs tests
