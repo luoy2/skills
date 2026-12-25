@@ -1,11 +1,8 @@
 # Privacy
 
-This policy covers the luoy2-skills plugin: the `agent-eval` and
-`questionnaire-review` skills in this repository.
-
-In short: the skills use your own session history, on your own computer, to help
-you work better with Claude Code. Your session logs stay on your computer, and
-nothing is sent to the author.
+This policy covers the `luoy2-skills` plugin, including `agent-eval`,
+`questionnaire-review`, `i-have-ocd` and `massive-bug-miner`. The helper
+scripts run locally. The plugin sends no data to the author.
 
 ## What the author collects
 
@@ -22,8 +19,18 @@ its scripts sends anything to the author.
 - Your repository's tracked files and git history at the commits your eval cases
   name (agent-eval).
 - The files you pass it: configs, cases and the questionnaire checklist.
+- `massive-bug-miner` uses the selected test brief, visible product screens,
+  recordings, screenshots, observations, authorized technical evidence and
+  issue responses. An optional local profile can describe the test environment.
 
 ## Where data is sent
+
+For `massive-bug-miner`, the agent's browser interacts with the product you
+choose. The host agent and its model process the materials used in the task
+under their own settings. The agent can query your tracker and submit approved
+issues or comments. The local report scripts make no tracker calls. Keep
+sensitive materials out of shared reports and review text before filing.
+Opening a tracker link visits the linked service.
 
 A step that calls an AI model puts only what the README lists for that step into
 the prompt, and sends it only to the provider you choose for that step, through
@@ -51,6 +58,10 @@ keeps a marker with a timestamp and a tool call id in the system temp folder
 until the question is sent again. Delete those files to delete the data; the
 plugin keeps no other copy.
 
+The trial reports contain embedded video. Keep them private with the other
+evidence. Deleting a local file does not delete issues or comments in your
+tracker. The tracker's retention settings apply to those records.
+
 ## Contact
 
 Questions: https://github.com/luoy2/skills/issues
@@ -58,4 +69,4 @@ Questions: https://github.com/luoy2/skills/issues
 Security problems, reported privately:
 https://github.com/luoy2/skills/security/advisories/new
 
-Last updated: 2026-09-27.
+Last updated: 2026-12-24.
