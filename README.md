@@ -165,11 +165,21 @@ Start with `skills/engineering/i-have-ocd/SKILL.md`.
 
 ## massive-bug-miner
 
-Give the agent a user, a goal and an authorized environment. For example,
+In Claude Code, run `/luoy2-skills:massive-bug-miner` with the plugin installed.
+A standalone personal installation uses `/massive-bug-miner`. In Codex, invoke
+`$massive-bug-miner`. Give the agent a goal and an authorized environment.
 
-> Use `$massive-bug-miner` to try our preview as an editor returning to a
+Here is a Claude Code example for a preview site.
+
+> `/luoy2-skills:massive-bug-miner` Try our preview as an editor returning to a
 > saved document. Only edit a disposable draft. Record what gets in the way,
 > investigate it and show me the proposed issues before filing.
+
+The coordinator fills in the brief from context. The short intake borrows
+the recommendation-first approach from [Grill Me](https://github.com/mattpocock/skills/tree/main/skills/productivity/grill-me).
+It has no plugin dependency. Expect zero to two questions, with at most one
+follow-up if the first answers change the task. An existing report goes straight
+to investigation. Suggestions never grant permission to write data.
 
 An operator gets a neutral brief and a short guide to visible controls.
 Keep past findings private until each operator has finished. The first HTML
