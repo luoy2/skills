@@ -1,8 +1,8 @@
 {
   "name": "luoy2-skills",
   "displayName": "Agent Retro",
-  "version": "0.6.1",
-  "description": "Agent skills from real engineering work, run in Claude Code on your own computer: agent-eval evaluates models and thinking effort on the mistakes your own agents made; questionnaire-review turns how you answer your agents' questions into rules they follow (both read your local session logs); i-have-ocd keeps one main line and parks every other finding instead of fixing or asking about it on the spot.",
+  "version": "0.7.0",
+  "description": "Engineering skills for Claude Code. Learn from prior sessions with agent-eval and questionnaire-review, keep work focused with i-have-ocd, and turn recorded product trials into evidence and approved issues with massive-bug-miner.",
   "author": {
     "name": "luoy2",
     "url": "https://github.com/luoy2"
@@ -10,10 +10,11 @@
   "repository": "https://github.com/luoy2/skills",
   "license": "MIT",
   "privacyPolicyUrl": "https://github.com/luoy2/skills/blob/main/PRIVACY.md",
-  "keywords": ["engineering", "skills", "eval", "benchmark", "agents", "questionnaire", "rules", "focus"],
+  "keywords": ["engineering", "skills", "eval", "benchmark", "agents", "questionnaire", "rules", "focus", "qa", "usability", "bug-report"],
   "skills": [
     "./skills/engineering/agent-eval",
     "./skills/engineering/questionnaire-review",
-    "./skills/engineering/i-have-ocd"
+    "./skills/engineering/i-have-ocd",
+    "./skills/engineering/massive-bug-miner"
   ]
 }

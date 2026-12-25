@@ -1,21 +1,19 @@
 # Skills
 
-Agent skills from my own engineering work, straight from my `.claude` directory.
-They work with Claude Code and Codex.
+Agent skills from my engineering work, for Claude Code and Codex.
 
 Two skills learn from your own session history, on your own computer, to help
 you work better with Claude Code: `agent-eval` finds which model and thinking
 effort avoid the mistakes your agents actually made, and `questionnaire-review`
-turns the way you answer your agents into rules they follow. The third,
-`i-have-ocd`, keeps the current task focused: consequential findings retain
+turns the way you answer your agents into rules they follow. `i-have-ocd`
+keeps the current task focused. Consequential findings retain
 a responsible owner, and the human sees only unresolved decisions.
+[`massive-bug-miner`](#massive-bug-miner) follows a user through a real task,
+records points of friction and prepares evidence-backed issues for approval.
 
-Your session logs stay on your computer, and nothing is sent to me: the plugin
-has no server, account or telemetry. What leaves your computer is only what a
-step puts in a prompt for the AI model you choose (excerpts of your messages, or
-an eval case and the files the model reads), sent through your own `claude` or
-`codex` login like any prompt you type, or through your own model gateway if you
-set one. [Each step is listed below](#what-it-reads-and-where-it-sends-data).
+The plugin has no server, account or telemetry. You choose the model provider,
+the product you test and the tracker for approved issues.
+[See the data each step uses](#what-it-reads-and-where-it-sends-data).
 
 ## Install
 
@@ -165,6 +163,29 @@ mapped migration with history and a SQLite backup. This release supports only
 the local backend; shared backend requests return an unsupported error.
 Start with `skills/engineering/i-have-ocd/SKILL.md`.
 
+## massive-bug-miner
+
+Give the agent a user, a goal and an authorized environment. For example,
+
+> Use `$massive-bug-miner` to try our preview as an editor returning to a
+> saved document. Only edit a disposable draft. Record what gets in the way,
+> investigate it and show me the proposed issues before filing.
+
+An operator gets a neutral brief and a short guide to visible controls.
+Keep past findings private until each operator has finished. The first HTML
+table plays a silent clip for each finding. A separate investigator checks
+what happened, groups related findings, and prepares Markdown issues with
+sources and acceptance criteria. Only approved items go to a tracker. The
+local renderer checks the read-back against the approved drafts and adds
+links without rewriting the original report.
+
+The workflow and report labels are in Chinese. Your agent provides the browser,
+screen recorder and authorized tracker connection. Rendering clips requires Python
+3.9+, ffmpeg with libx264 and ffprobe. The review step also works from a previously
+generated report. Keep real recordings and project profiles outside this repository.
+Start with the [skill](skills/engineering/massive-bug-miner/SKILL.md) or its
+[worked example](skills/engineering/massive-bug-miner/references/report-example.md).
+
 ## What it reads and where it sends data
 
 Your session logs stay on your computer, and nothing goes to me: the plugin has
@@ -180,6 +201,14 @@ never supplies a gateway address.
 
 Each step reads and writes only what its row says. A step that isn't listed
 reads only the files you pass it and sends nothing.
+
+### massive-bug-miner
+
+| Step | Reads | Sends, and to whom | Writes |
+| --- | --- | --- | --- |
+| Trial and investigation | The scoped brief, authorized product screens, recordings and relevant technical evidence | Browser actions go to the product. The host agent processes the evidence you provide with your chosen model | Local ledgers, timelines, videos and screenshots |
+| Prompt checks, evaluation and report generation | Local briefs, test data, reviewed recordings, investigation and issue responses | Nothing from the helper scripts | Local HTML with embedded video, Markdown drafts and evaluation data |
+| Issue filing | Approved drafts and tracker metadata | The agent queries the chosen tracker and sends approved issue text or comments | Tracker entries, local read-back and an updated report |
 
 ### questionnaire-review
 

@@ -9,9 +9,9 @@
     {
       "name": "luoy2-skills",
       "source": "./",
-      "description": "Agent skills from real engineering work, run in Claude Code on your own computer: agent-eval evaluates models and thinking effort on the mistakes your own agents made; questionnaire-review turns how you answer your agents' questions into rules they follow (both read your local session logs); i-have-ocd keeps one main line and parks every other finding instead of fixing or asking about it on the spot.",
+      "description": "Engineering skills for Claude Code. Learn from prior sessions with agent-eval and questionnaire-review, keep work focused with i-have-ocd, and turn recorded product trials into evidence and approved issues with massive-bug-miner.",
       "category": "engineering",
-      "keywords": ["engineering", "skills", "eval", "benchmark", "agents", "questionnaire", "rules", "focus"]
+      "keywords": ["engineering", "skills", "eval", "benchmark", "agents", "questionnaire", "rules", "focus", "qa", "usability", "bug-report"]
     }
   ]
 }

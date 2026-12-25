@@ -1,0 +1,33 @@
+.review-nav,.case-actions,.ticket>summary{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap}
+.review-nav{justify-content:space-between;margin:0 0 16px;color:var(--dim);font-size:13px}
+.review-nav a,.review-issues a,.case-actions button,.effect a,.effect summary{color:var(--blue);font-weight:500;text-decoration:none}
+.review-nav a:hover,.review-issues a:hover,.case-actions button:hover,.effect a:hover,.effect summary:hover{text-decoration:underline}
+#scope dd,.review-nav,.review-issues{overflow-wrap:anywhere}
+.consequence{font-weight:400;color:var(--dim);font-size:13px;margin-top:4px}
+.diagnosis{color:var(--text);font-size:12px;font-weight:600}
+.evidence{margin:4px 0}
+.evidence summary{width:fit-content}
+.evidence p{padding:5px 0}
+.review-issues{padding-top:22px}
+.review-issues h2{font-size:17px;margin:0 0 12px}
+.ticket{background:var(--paper);border:1px solid var(--rule);border-radius:9px;margin-bottom:9px;scroll-margin-top:16px}
+.ticket>summary{list-style:none;font-weight:550;padding:15px 20px}
+.ticket>summary::-webkit-details-marker{display:none}
+.ticket>summary:after{content:'+';color:var(--soft)}
+.ticket[open]>summary:after{content:'−'}
+.ticket>summary span{flex:1}
+.ticket small{color:var(--dim)}
+.case-actions{border-block:1px solid var(--rule);padding:12px 20px;background:var(--hover);font-size:13px}
+.case-actions svg{width:14px;height:14px}
+.ticket textarea{max-width:95%;width:650px;margin:12px 2%;height:128px}
+.issue-body{padding:0 20px 20px;line-height:1.7;max-width:92ch}
+.provenance{border-top:1px solid var(--rule);margin-top:16px;padding-top:12px}
+.provenance summary{color:var(--blue);font-size:13px}
+.provenance code{font-size:12px;color:var(--soft)}
+.issue-body p{margin:6px 0;color:var(--dim)}
+.issue-body h3{margin:20px 0 8px;font-size:15px}
+.issue-body h4{margin:14px 0 6px;font-size:14px}
+@media(max-width:740px){
+  .review-nav,.review-issues{padding-inline:15px}.ticket>summary,.case-actions,.issue-body{padding-inline:12px}
+  .ticket>summary{gap:8px}
+}

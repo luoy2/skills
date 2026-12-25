@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Generic operator friction ledger",
+  "type": "object",
+  "required": ["frictions"],
+  "additionalProperties": false,
+  "properties": {
+    "frictions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "step", "user_words", "observed_state", "impact_on_task", "start_seconds", "end_seconds", "recording", "screenshots", "reproduced_in_same_run"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string", "pattern": "^friction-[0-9]{3,}$"},
+          "step": {"type": "string", "minLength": 1},
+          "user_words": {"type": "string", "minLength": 1},
+          "observed_state": {"type": "string", "minLength": 1},
+          "impact_on_task": {"type": "string", "minLength": 1},
+          "start_seconds": {"type": "number", "minimum": 0},
+          "end_seconds": {"type": "number", "minimum": 0},
+          "recording": {"type": "string", "minLength": 1},
+          "screenshots": {"type": "array", "items": {"type": "string"}},
+          "reproduced_in_same_run": {"type": "boolean"}
+        }
+      }
+    }
+  }
+}
