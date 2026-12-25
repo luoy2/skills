@@ -1,5 +1,7 @@
 # Operator report with in-table video
 
+本文件和 `assets/operator-table.html` 是唯一的 Operator 报告模板来源。生成和交付规则见[报告契约](report-contract.md)。不要用临时 HTML 摘要替代下面的卡点表。
+
 Use `assets/operator-table.html` and the strict renderer for the operator report. The table contains only observed frictions. One click plays the
 relevant clip directly under its row. Readers can filter by source, search,
 sort, jump to the keyframe, expand the player and switch to the full recording.

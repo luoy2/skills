@@ -19,8 +19,8 @@ description: 用普通用户的习惯探索交互产品，录屏捕捉卡点，�
 ## 执行流程
 
 1. **协调人安排试用。** 明确谁在用、产品定位、同类工具习惯、可核实的业务目标、起止动作、环境权限、有效时长。用[简报](references/persona-brief.md)准备中性的页面操作说明，按[方法论](references/operator-methodology.md)与[任务矩阵](references/operator-task-matrix.md)私下固定范围和基线。运行通用性检查。
-2. **Operator 只说自己卡在哪里。** 在独立上下文把填好的[七项提示词](references/operator-prompt.md)交给操作员。默认每人有效操作 5 分钟。回归和重点任务由两人互盲操作。保留[原始记录](references/operator-friction-schema.json)，封存后评估覆盖和复现。按照[录屏与交付](references/acceptance-report.md)做第一张 HTML 表，每个卡点行内可播放。无卡点的证据保存在内部。
-3. **Investigator 另行调查。** 根据[调查、拟票与回填](references/investigation.md)逐条回放和复现，能调用 `investigate` 时按其流程只读排查，否则使用随附的调查步骤。区分用户所见、可证实的原因和证据边界。查重、合并、拟定验收条件，交付第二张带原录像和工单草案的 HTML 表。未获开票授权时停在这里。
+2. **Operator 只说自己卡在哪里。** 在独立上下文把填好的[七项提示词](references/operator-prompt.md)交给操作员。默认每人有效操作 5 分钟。回归和重点任务由两人互盲操作。保留[原始记录](references/operator-friction-schema.json)，封存后评估覆盖和复现。按照[录屏与交付](references/acceptance-report.md)做第一张 HTML 表，每个卡点行内可播放。无卡点的证据保存在内部。最终文件必须按[报告契约](references/report-contract.md)用技能自带模板生成，不能临时手写另一套 HTML。
+3. **Investigator 另行调查。** 根据[调查、拟票与回填](references/investigation.md)逐条回放和复现，能调用 `investigate` 时按其流程只读排查，否则使用随附的调查步骤。区分用户所见、可证实的原因和证据边界。查重、合并、拟定验收条件，交付第二张带原录像和工单草案的 HTML 表。第二张报告也必须遵守[报告契约](references/report-contract.md)。未获开票授权时停在这里。
 4. **按批准范围开票。** 确认目标项目，复查已有记录。只处理获批项，逐条回读来源、正文与链接，将核实的工单回填到独立报告。开票与改代码、发布、对外分享分别授权。修复发布后按原业务目标复查。
 5. **按需持续观察。** 单轮交付后结束。连续模式按有效业务时间累计，每 4 小时滚动汇总，未批复项跨轮保留。连续 8 个有效小时或约定的 2–3 个完整业务日无新问题时暂停。
 
