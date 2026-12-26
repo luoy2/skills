@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="{{html_lang}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -197,57 +197,57 @@ body:has(.screen.wide){overflow:hidden}
 <body><main>
 <header class="mast">
   <div><div class="titleline"><h1 id="title"></h1><span class="badge" id="badge"></span><span class="badge" id="round"></span></div><p class="subtitle" id="subtitle"></p></div>
-  <div class="info"><span id="period" class="date"></span><button type="button" id="about" aria-expanded="false" aria-controls="scope">试用说明</button></div>
+  <div class="info"><span id="period" class="date"></span><button type="button" id="about" aria-expanded="false" aria-controls="scope">{{about}}</button></div>
 </header>
 <section id="scope" hidden><dl id="definitions"></dl></section>
-<section class="sheet" aria-label="试用记录">
+<section class="sheet" aria-label="{{records}}">
   <div class="filters" id="filters">
-    <div class="stats" role="group" aria-label="按录屏来源筛选" id="statuses"></div>
+    <div class="stats" role="group" aria-label="{{filter_source}}" id="statuses"></div>
     <div class="tools">
-      <label class="select" hidden><select id="who" aria-label="筛选操作员"><option value="">全部操作员</option></select></label>
-      <label class="select"><select id="area" aria-label="筛选操作环节"><option value="">全部环节</option></select></label>
-      <label class="find"><input id="search" type="search" autocomplete="off" aria-label="搜索卡点和影响" placeholder="搜索卡点、环节或编号"></label>
+      <label class="select" hidden><select id="who" aria-label="{{filter_operator}}"><option value="">{{all_operators}}</option></select></label>
+      <label class="select"><select id="area" aria-label="{{filter_area}}"><option value="">{{all_areas}}</option></select></label>
+      <label class="find"><input id="search" type="search" autocomplete="off" aria-label="{{search}}" placeholder="{{search_hint}}"></label>
     </div>
   </div>
-  <table aria-label="卡点、影响和录屏">
+  <table aria-label="{{table}}">
     <colgroup><col class="step"><col class="problem"><col><col class="state"><col class="record"></colgroup>
-    <thead><tr><th scope="col" aria-sort="none"><button data-sort="num">操作环节</button></th><th scope="col">卡点</th><th scope="col">对操作的影响</th><th scope="col" aria-sort="none"><button data-sort="kind">录屏来源</button></th><th scope="col" aria-sort="none"><button data-sort="start">录屏片段</button></th></tr></thead>
+    <thead><tr><th scope="col" aria-sort="none"><button data-sort="num">{{step}}</button></th><th scope="col">{{finding}}</th><th scope="col">{{effect_on_task}}</th><th scope="col" aria-sort="none"><button data-sort="kind">{{source}}</button></th><th scope="col" aria-sort="none"><button data-sort="start">{{clip}}</button></th></tr></thead>
     <tbody id="rows"></tbody>
   </table>
-  <div id="empty" hidden>没有符合条件的记录<button id="clear">清空筛选</button></div>
-  <footer class="endline"><span role="status" aria-live="polite" id="count"></span><button id="backtop">回到顶部</button></footer>
+  <div id="empty" hidden>{{no_match}}<button id="clear">{{clear}}</button></div>
+  <footer class="endline"><span role="status" aria-live="polite" id="count"></span><button id="backtop">{{to_top}}</button></footer>
 </section>
 <template id="rowPlayer">
 <tr class="reveal" id="reveal"><td colspan="5">
   <div class="inside">
-    <section class="viewer" aria-label="行内录屏播放器">
+    <section class="viewer" aria-label="{{player}}">
       <div class="playbar">
-        <div class="group" role="group" aria-label="播放范围"><button class="mode" id="segment">片段</button><button class="mode" id="whole">完整录屏</button></div>
-        <div class="group"><button class="action" id="replay">重播</button><button class="action" id="freeze">看关键帧</button><button class="action mono" id="speed" aria-label="切换播放速度">1×</button></div>
+        <div class="group" role="group" aria-label="{{range}}"><button class="mode" id="segment">{{segment}}</button><button class="mode" id="whole">{{whole}}</button></div>
+        <div class="group"><button class="action" id="replay">{{replay}}</button><button class="action" id="freeze">{{keyframe}}</button><button class="action mono" id="speed" aria-label="{{change_speed}}">1×</button></div>
       </div>
       <figure class="screen" id="screen">
-        <video id="film" playsinline muted preload="metadata" aria-label="操作录像"></video>
-        <img hidden alt="本条记录的现场截图" id="still">
-        <div class="transport" id="transport" role="group" aria-label="视频控制">
-          <button type="button" id="toggle" aria-label="播放"></button>
-          <input type="range" id="timeline" aria-label="播放进度" min="0" max="1" value="0" step="0.01">
+        <video id="film" playsinline muted preload="metadata" aria-label="{{film}}"></video>
+        <img hidden alt="{{still}}" id="still">
+        <div class="transport" id="transport" role="group" aria-label="{{controls}}">
+          <button type="button" id="toggle" aria-label="{{play}}"></button>
+          <input type="range" id="timeline" aria-label="{{progress}}" min="0" max="1" value="0" step="0.01">
           <span class="mono" id="position">00:00.0 / 00:00.0</span>
-          <button type="button" id="zoom" aria-label="全屏"></button>
+          <button type="button" id="zoom" aria-label="{{fullscreen}}"></button>
         </div>
       </figure>
       <p class="error" id="error" hidden role="alert"></p>
     </section>
-    <aside class="notes" aria-label="录像说明">
-      <div class="sidehead"><span id="ref"></span><button class="close" aria-label="收起录屏" title="收起录屏 (Esc)"></button></div>
+    <aside class="notes" aria-label="{{notes}}">
+      <div class="sidehead"><span id="ref"></span><button class="close" aria-label="{{close}}" title="{{close}} (Esc)"></button></div>
       <h2 id="event"></h2>
-      <div><div class="micro" id="basis">画面说明</div><p id="detail"></p></div>
+      <div><div class="micro" id="basis">{{seen}}</div><p id="detail"></p></div>
       <div class="images" id="images"></div>
-      <div class="move"><button class="arrow" id="prev">上一条</button><span class="mono" id="counter"></span><button class="arrow" id="next">下一条</button></div>
+      <div class="move"><button class="arrow" id="prev">{{previous}}</button><span class="mono" id="counter"></span><button class="arrow" id="next">{{next}}</button></div>
     </aside>
   </div>
 </td></tr>
 </template>
-<noscript>在浏览器中启用 JavaScript 后可以查看表格并播放内嵌录屏。</noscript>
+<noscript>{{no_script}}</noscript>
 </main>
 <script id="reportData" type="application/json"><!--REPORT_DATA--></script>
 <script id="videoData" type="application/json"><!--VIDEO_DATA--></script>
@@ -256,6 +256,7 @@ body:has(.screen.wide){overflow:hidden}
 const $ = id => document.getElementById(id);
 const report = JSON.parse($('reportData').textContent);
 const recordings = JSON.parse($('videoData').textContent);
+const say = (key,values={}) => report.labels[key].replace(/\{(\w+)\}/g,(_,name)=>values[name]);
 $('reportData').remove();
 $('videoData').remove();
 const glyphs = {
@@ -287,7 +288,7 @@ function tw(n){return String(n).padStart(2,'0')}
 function time(t){return tw(Math.floor(t/60))+':'+tw(Math.floor(t%60))}
 function timestamp(t){const tenth=Math.round(t*10);return time(tenth/10)+'.'+tenth%10}
 function span(row){return timestamp(row.start)+'–'+timestamp(row.end)}
-const labels={all:'全部',...report.sources};
+const labels={all:say('all'),...report.sources};
 const rows=report.rows;
 let filter='all', sorting='', direction=1, displayed=[], active=null, rate=1;
 for(const id of ['title','badge','round','period','subtitle'])put(id,report[id]);
@@ -338,9 +339,9 @@ $('clear').onclick=()=>{
 };
 function labelButton(btn,row,expanded){
   btn.setAttribute('aria-expanded',String(expanded));
-  btn.setAttribute('aria-label',(expanded?'收起':'播放')+' '+row.task+' '+span(row));
+  btn.setAttribute('aria-label',(expanded?say('collapse'):say('play'))+' '+row.task+' '+span(row));
   if(expanded)btn.setAttribute('aria-controls','reveal');else btn.removeAttribute('aria-controls');
-  btn.replaceChildren(icon(expanded?'fold':'play'),expanded?'收起':'播放 '+(row.end-row.start).toFixed(1)+' 秒');
+  btn.replaceChildren(icon(expanded?'fold':'play'),expanded?say('collapse'):say('play_seconds',{n:(row.end-row.start).toFixed(1)}));
 }
 function render(reset=false){
   discard(false);
@@ -368,7 +369,7 @@ function render(reset=false){
   $('rows').replaceChildren();
   displayed.forEach((r,i)=>{
     const tr=el('tr','entry'),btn=el('button','play mono'),step=el('td','stepname'),name=el('div','left');
-    tr.dataset.id=r.key;btn.title='在表格内播放 · '+span(r);
+    tr.dataset.id=r.key;btn.title=say('play_here',{span:span(r)});
     labelButton(btn,r,false);
     name.append(el('span','index mono',tw(r.num)),el('span','',r.task));step.append(name);
     const state=el('td','kind'),playcell=el('td','playcell');
@@ -383,10 +384,10 @@ function render(reset=false){
     };
     $('rows').append(tr);
   });
-  $('count').textContent=displayed.length===rows.length?'共 '+rows.length+' 条记录':'显示 '+displayed.length+' / '+rows.length+' 条记录';
+  $('count').textContent=say(displayed.length===rows.length?'count_all':'count_some',{n:displayed.length,all:rows.length});
   $('empty').hidden=displayed.length!==0;
   if(!rows.length){
-    $('empty').firstChild.textContent='本轮操作中没有记录到卡点。';
+    $('empty').firstChild.textContent=say('no_friction');
     $('clear').hidden=true;
   }
   if(reset&&$('filters').parentElement.getBoundingClientRect().top<0)$('filters').parentElement.scrollIntoView({block:'start'});
@@ -443,12 +444,12 @@ function openRow(i){
     rate=rates[(rates.indexOf(rate)+1)%rates.length];
     video.playbackRate=rate;$('speed').textContent=rate+'×';
   };
-  put('ref',[labels[row.kind],row.area||row.task,'原片 '+span(row)].filter(Boolean).join('  /  '));
-  $('ref').title='原编号 '+row.key;
-  $('segment').textContent=row.cropped?'局部片段':'片段';
+  put('ref',[labels[row.kind],row.area||row.task,say('in_recording',{span:span(row)})].filter(Boolean).join('  /  '));
+  $('ref').title=say('original_id',{id:row.key});
+  $('segment').textContent=say(row.cropped?'segment_cropped':'segment');
   put('event',row.headline);
   put('detail',row.detail);
-  put('basis','画面说明 · '+labels[row.kind]);
+  put('basis',say('seen')+' · '+labels[row.kind]);
   video.setAttribute('aria-label',row.task+' · '+row.headline);
   const showError=s=>{if(active===a)put('error',s)};
   const group=$('screen'),toggle=$('toggle'),seek=$('timeline'),pos=$('position'),zoom=$('zoom');
@@ -464,7 +465,7 @@ function openRow(i){
   }
   function paintPlay(){
     const stopped=video.paused||video.ended;
-    toggle.title=video.ended?'重新播放':stopped?'播放':'暂停';
+    toggle.title=say(video.ended?'play_again':stopped?'play':'pause');
     toggle.setAttribute('aria-label',toggle.title);
     toggle.replaceChildren(icon(stopped?'play':'pause'));
     paintTime();
@@ -472,12 +473,12 @@ function openRow(i){
   function flip(){
     if(video.paused||video.ended){
       if(video.ended)video.currentTime=0;
-      video.play().catch(e=>{if(e.name!=='AbortError'&&!video.error)showError('暂时无法播放。请点重播再试。')});
+      video.play().catch(e=>{if(e.name!=='AbortError'&&!video.error)showError(say('cannot_play'))});
     }else video.pause();
   }
   function paintZoom(){
     const expanded=document.fullscreenElement===group||group.classList.contains('wide');
-    zoom.title=expanded?'退出全屏':'全屏';zoom.setAttribute('aria-label',zoom.title);
+    zoom.title=say(expanded?'exit_fullscreen':'fullscreen');zoom.setAttribute('aria-label',zoom.title);
     zoom.replaceChildren(icon(expanded?'reduce':'enlarge'));
   }
   for(const e of ['loadedmetadata','durationchange','timeupdate','seeking','seeked'])video.addEventListener(e,paintTime);
@@ -528,14 +529,14 @@ function openRow(i){
       video.playbackRate=rate;
       if(auto)video.play().catch(e=>{
         if(active===a&&a.revision===token&&e.name!=='AbortError'&&!video.error)
-          showError('请点播放器内的播放键继续。');
+          showError(say('press_play'));
       });
     }
     if(old!==mode||video.error||video.readyState<1){
       video.onloadedmetadata=ready;
       video.onerror=()=>{
         if(active!==a||a.revision!==token)return;
-        showError(isClip?'片段无法播放，请切换至完整录屏。':'找不到原始录屏，已保留内嵌片段。点“片段”继续。');
+        showError(say(isClip?'clip_failed':'recording_missing'));
       };
       if(isClip&&!a.blob)a.blob=objectURL(recordings[row.clip]);
       video.src=isClip?a.blob:row.full;
@@ -552,12 +553,12 @@ function openRow(i){
   $('replay').onclick=()=>play(a.mode==='whole'?'whole':'segment',a.mode==='whole'?0:row.start);
   $('images').hidden=!row.shots.length;
   row.shots.forEach((src,j)=>{
-    const image=el('button','','截图 '+(j+1));image.prepend(icon('photo'));
+    const image=el('button','',say('screenshot',{n:j+1}));image.prepend(icon('photo'));
     image.onclick=()=>{
       if(a.mode==='image'+j){play('segment',row.start);return}
       a.revision++;video.pause();video.hidden=true;showError('');
       a.mode='image'+j;updateButtons();
-      const s=$('still');s.hidden=false;s.onerror=()=>{s.hidden=true;showError('未找到本地截图，请切换至内嵌片段。')};s.src=src;
+      const s=$('still');s.hidden=false;s.onerror=()=>{s.hidden=true;showError(say('screenshot_missing'))};s.src=src;
     };
     $('images').append(image);
   });

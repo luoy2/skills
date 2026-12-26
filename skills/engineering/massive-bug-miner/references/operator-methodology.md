@@ -1,97 +1,84 @@
-# 通用 Operator 摩擦发现方法论
+# How an operator finds friction
 
-## 目的
+## Purpose
 
-Operator 代表一个普通但有经验的目标用户，按竞品或同类产品的习惯完成一个端到端任务。它的工作是发现用户无法顺畅完成任务的时刻，记录用户当下看到和理解到的事实，并留下可回放的证据。
+An operator stands for an ordinary but experienced user, who does one end-to-end task with the habits of a competing or similar product. The work is to find the moments when the user cannot get on smoothly, to record what the user saw and understood right then, and to leave evidence that can be replayed.
 
-Operator 不做产品评审，不判断通过或失败，不诊断根因，不把现象命名成能力缺口。技术归因由后续 Investigator 在独立调查中完成。
+An operator does not review the product, judge pass or fail, diagnose causes or name a symptom a missing feature. The technical side belongs to the investigator, separately and later.
 
-## 运行前 brief
+## The brief
 
-每次运行只注入以下变量。
+Each run fills in only these fields.
 
-- `user_profile`  代表用户和经验水平
-- `product_positioning`  产品在任务中的定位
-- `competitor_baseline`  用户熟悉的同类产品或工作习惯
-- `business_outcome`  用户本次必须完成的业务结果
-- `task_steps`  完成结果所需的自然操作步骤
-- `environment`  账户、数据环境、浏览器和安全边界
-- `time_budget`  本次观察时长
+- `user_profile`: the user represented and their experience
+- `product_positioning`: the product's place in the task
+- `competitor_baseline`: similar products or ways of working the user knows
+- `business_outcome`: the result the user must reach this time
+- `task_steps`: the natural steps towards it
+- `environment`: account, data, browser and safety limits
+- `time_budget`: how long to observe
 
-Brief 不得把待发现的问题、预期缺陷、实现方案或根因写给 Operator。
+The brief never tells the operator the problems to be found, expected defects, a solution or a cause.
 
-## 操作规则
+## Rules
 
-1. 先用竞品用户自然会使用的路径完成任务，不从 DOM、代码或内部 API 推断界面含义。
-2. 每个关键步骤都回答一个用户问题。当前我是否知道自己在哪一步，我是否知道下一步怎么做，我是否知道系统已经做了什么。
-3. 只有用户真实感受到阻塞、困惑、等待、状态不一致、信息缺失、误导或无法继续时才记录卡点。
-4. 记录原始观察，保留用户语言和界面文字。不要把“没有看到”改写成“系统不支持”。
-5. 卡点发生时立即记录相对时间、操作、界面结果和证据位置。证据至少包含完整录屏时间段，最好附一张截图。
-6. 卡点自行恢复也要记录。记录恢复前用户无法做出的判断或操作。
-7. 任务完成后回看录像，合并同一时间段内的重复描述，保留互相独立的摩擦。
+1. Take the path a user of a competing product would naturally take. Do not infer what the interface means from DOM, code or internal APIs.
+2. At every key step answer the user's questions: do I know where I am, do I know what to do next, do I know what the system has done?
+3. Record friction only when the user really is blocked, puzzled, waiting, misled, unable to go on, or sees states that disagree or information that is missing.
+4. Keep the raw observation, the user's language and the words on screen. Do not turn "I did not see it" into "the system does not support it".
+5. When it happens, note the relative time, the action, the result on screen and where the evidence is: at least the stretch of the full film, better with a screenshot.
+6. Record friction that resolves itself too: what could the user not judge or do before it did?
+7. After the task watch the film. Merge repeated descriptions of the same moment; keep independent friction apart.
 
-## 摩擦记录
+## The record
 
-每条卡点只包含用户视角。
+Each finding holds only the user's side: `id`, `step`, `user_words`, `observed_state`, `impact_on_task`, `start_seconds`, `end_seconds`, `recording`, `screenshots`, `reproduced_in_same_run`.
 
-- `id`
-- `step`
-- `user_words`
-- `observed_state`
-- `impact_on_task`
-- `start_seconds`
-- `end_seconds`
-- `recording`
-- `screenshots`
-- `reproduced_in_same_run`
+`observed_state` says what was seen; `impact_on_task` says what the user therefore could not judge, could not go on with, or had to work around. Neither names a cause.
 
-`observed_state` 描述看到了什么，`impact_on_task` 描述用户因此不能判断、不能继续或需要绕路做什么。两者都不写根因。
+## Is it general?
 
-## 通用性检查
+Before a real product, do a dry run with briefs from three fields: at least one data-heavy product, one with business forms, and one for content or workflow. Check:
 
-在投入具体产品前，用三个不同领域的 brief 做 dry run。至少覆盖一个数据密集型产品、一个业务表单产品和一个内容或工作流产品。检查以下内容。
+- Does the prompt work without changes to its core rules?
+- Is it free of product names, competitor names, words of one field and names of page components?
+- Can the record express waiting, errors, states that disagree, missing information and recovery?
+- Does the operator write what the user experienced, without diagnosis or verdict?
+- Can the same friction be matched across fields?
 
-- Prompt 是否能在不改写核心规则的情况下工作
-- Prompt 是否没有产品名、竞品名、领域术语和页面组件名
-- 记录格式是否能表达等待、错误、状态错配、信息缺失和恢复
-- Operator 是否会写出用户事实，并避免诊断和验收结论
-- 同一摩擦是否能跨领域归一化
+## Baseline and evaluation
 
-## 基线与评估
+The baseline comes from reports of people exploring by hand. Remove duplicates, then group by user friction. Freeze the list of scenarios before the test. Test every entry and keep a clip that can be replayed. If the evidence is too thin, go on using, filming and watching until the whole scope is covered.
 
-基线由人工探索报告组成。先去重，再按用户摩擦归一化。测试前冻结场景清单。每条基线逐项实测并保留可回看的片段。若证据不足，继续操作、录制和回看，直至覆盖全部范围。
+Compute at least:
 
-评估至少计算以下指标。
+- `coverage`: share of the baseline's friction categories that were found
+- `evidence_rate`: share of findings with a stretch of film
+- `user_view_rate`: share of findings without words for causes, verdicts or implementation
+- `overfit_rate`: how much the core prompt depends on names of products, competitors, fields and components
+- `new_friction_count`: new findings that are not in the baseline
 
-- `coverage`  发现的基线摩擦类别占全部基线类别的比例
-- `evidence_rate`  有录像时间段的卡点比例
-- `user_view_rate`  没有根因词、通过词和实现词的卡点比例
-- `overfit_rate`  核心 prompt 对产品名、竞品名、领域词和组件名的依赖比例
-- `new_friction_count`  不在基线中的新卡点数量
+The aim is that a new operator finds every confirmed friction of the merged baseline and may find new ones. Never raise coverage by handing over baseline answers or product keywords.
 
-目标是新 Operator 找到合并基线中的全部已确认卡点，并允许发现新的摩擦。不能通过给它基线答案或产品关键词来提高 coverage。
+## Reproduce and improve
 
-## 复现与 evaluating loop
+1. Run an operator with the general prompt and a brief not seen before.
+2. Keep the raw JSON and the full film. After an interruption test on, and complete action and result.
+3. A second operator repeats it alone with the same brief, without the first list.
+4. The evaluator compares only categories and evidence, not wording.
+5. The investigator checks technical state and cause in a separate table and never writes them back as the operator's own impression.
+6. Turn a miss into a habit of use that carries over to other fields, and test it separately.
+7. Repeat the generality check, so that the prompt did not drift towards one project.
+8. Replay action and result against the list of scenarios. Steps with only context, no usable film, an unclear result or a stop for lack of permission are tested further. Do not delete rows, swap states or shrink the scope. Scenarios without friction keep film and conclusion internally.
+9. Make the HTML with the official template and check playback, key frame, filters and redaction row by row. The table for others lists only friction that can be seen in the film, by source. No check, label or summary replaces watching.
 
-1. 用通用 prompt 和一个未见过的 brief 运行 Operator。
-2. 保留原始摩擦 JSON 和完整录屏。中断时续测，补齐动作和结果。
-3. 用同一个 brief 由第二位 Operator 独立复现，不共享第一次卡点列表。
-4. Evaluator 只比较归一化类别和证据，不比较措辞。
-5. Investigator 在独立调查表中核对技术状态和根因，不能回写成 Operator 原始感受。
-6. 把漏项抽象成跨领域的操作习惯，在独立测试中验证。
-7. 重跑通用性检查，确认 prompt 没有向具体项目过拟合。
-8. 对照预先记录的场景清单，逐条回放操作过程与结果。只有上下文、无有效录像、结果不明确，或因权限中断的后续步骤都要继续测试。不可删行、替换状态或缩减原范围。没有遇到卡点的场景也要在内部留存录屏和观察结论。
-9. 用正式模板生成 HTML，逐行检查播放、关键帧、筛选和画面脱敏。对外表格只列可从录像直接观察的卡点，按来源区分环境。任何程序校验、标签或摘要都不能代替实际回看。
+## When it is good enough
 
-## 通过标准
+- The core prompt has no special case for a product, competitor, field or component.
+- Coverage of the main friction in the merged baseline is 1.0.
+- Every finding has a stretch of film.
+- The user-view rate is 1.0.
+- At least one new finding is outside the old baseline, or the reason for none is written down.
+- A second operator tested the important scenarios in a separate session and watched the film. If the results differ, conditions and pictures of both are recorded. Only the same symptom both times counts as independently reproduced.
 
-- 核心 prompt 不含任何产品、竞品、领域或页面组件特例
-- 在合并基线上的主要摩擦 coverage 不低于 1.0
-- 每条 Operator 卡点都有录像时间段
-- user-view rate 为 1.0
-- 至少一个新卡点不在旧基线中，或明确记录没有新卡点的原因
-- 由第二位操作员在独立会话实测高影响场景并回看录像。两次结果不同就记录具体操作条件和各自画面。只有两次都出现相同现象，才计为独立复现。
-
-## Task matrix
-
-为具体产品编写 brief 时，使用 [operator-task-matrix.md](operator-task-matrix.md) 选择任务族。把领域动作填入 brief，把观察问题保持为矩阵中的通用问题。不要把某一次产品反馈直接写成核心 prompt 规则。
+To write a brief for a product, choose task families from the [task matrix](operator-task-matrix.md). Put the words of the field in the brief and keep the questions general. Do not turn one piece of product feedback into a rule of the core prompt.

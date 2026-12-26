@@ -1,27 +1,27 @@
-# 录屏验收 SOP
+# Recorded trial, step by step
 
-**交付目标**　让读者从一张可离线播放的表格里看清用户想做什么、看到了什么、卡在哪里，以及这对后续操作有什么影响。试用、归因、决策分开留下记录，可按授权逐段交付。
+**What is delivered.** A table that plays offline and shows what the user wanted to do, what they saw, where they got stuck, and what that did to the rest of the task. Trial, investigation and decision are recorded separately and can be delivered one at a time, as far as permission goes.
 
-| 角色 | 输入 | 输出 |
+| Role | Gets | Delivers |
 | --- | --- | --- |
-| 协调人 | 业务目标、环境权限、历史反馈 | 固定的范围、简报、评估记录和交付报告 |
-| 操作员 A | 当轮简报与页面能力说明 | 独立录像、时间线和本人遇到的卡点 |
-| 操作员 B | 相同简报，独立会话 | 第二份未经提示的录像、时间线与观察 |
-| 调查员 | 已封存的观察和授权访问的技术记录 | 复现记录、证据边界、逐项调查与工单草案 |
+| Coordinator | business goal, environment, permissions, earlier feedback | frozen scope, brief, evaluation record, reports |
+| Operator A | this round's brief and the guide to the controls | own film, timeline and what got in the way |
+| Operator B | the same brief, in a separate session | a second film, timeline and observations, without hints |
+| Investigator | the sealed observations and the technical records they may read | reproduction, limits of the evidence, finding by finding, and draft tickets |
 
-## 0　只补影响本轮的决定
+## 0. Settle only what changes this round
 
-协调人先按[简报的开场规则](persona-brief.md)整理已有信息。通常零至两题，全程最多三题。用户已经给出目标、起点和操作边界时直接进入第 1 步。已有试用表从第 8 步接手。原范围回归沿用简报，只核对变化。问卷和答案保留在协调人一侧，给操作员的内容仍只有七个变量和中性操作说明。
+The coordinator first sorts what is known, by the [opening rules of the brief](persona-brief.md). Usually zero to two questions, three at most. If the user gave goal, start and limits, go to step 1. With a finished trial table, start at step 8. Repeating the same scope uses the same brief; check only what changed. Questions and answers stay with the coordinator. The operator still gets only the seven fields and the neutral guide.
 
-## 1　写清谁来用、用来做什么
+## 1. Who uses it, and for what
 
-协调人按[方法论](operator-methodology.md)和[任务矩阵](operator-task-matrix.md)选一段端到端业务。按[任务简报](persona-brief.md)填写用户、产品定位、竞品使用习惯、目标、自然步骤、授权环境和有效时长。提供按可见入口拆分的页面原子能力说明。写清哪些动作会改变数据，在哪里停手。
+The coordinator chooses one end-to-end task with the [methodology](operator-methodology.md) and the [task matrix](operator-task-matrix.md). Fill in the [brief](persona-brief.md): user, product, habits from similar tools, goal, natural steps, authorised environment and active time. Add a guide to what can be done on the page, by visible control. Say which actions change data and where to stop.
 
-协调人给每位操作员分配独立的新上下文和隔离的浏览器会话。默认每人有效操作 5 分钟。不要让操作员加载整套技能。只发填好的[通用提示词](operator-prompt.md)与操作说明，不继承协调人的聊天记录、上轮报告、已知问题、其他操作员的记录或评分依据。缺少独立操作员时，保留单人记录，安排独立会话后再判断复现。
+Give each operator a fresh context and an isolated browser session. Default: five active minutes each. Do not let an operator load the whole skill. Hand over only the filled [operator prompt](operator-prompt.md), the guide and [how to film](recording.md). They do not inherit the coordinator's conversation, the last report, known problems, another operator's notes or the scoring. If there is no independent operator, keep the single record and arrange a separate session before you speak of reproduction.
 
-## 2　检查提示词的通用性
+## 2. Check that the prompt is general
 
-将 `S` 设为这份 `SKILL.md` 的绝对父目录，在本轮私有目录执行。准备含七个变量的 `brief.json` 和项目专属词表 `terms.json`（非空字符串数组，含产品名、竞品名、字段和内部组件名）。词表和检查结果只供协调人使用。
+Set `S` to the absolute folder of `SKILL.md` and work in this round's private folder. Prepare `brief.json` with the seven fields and the project's own words in `terms.json`, a nonempty array of strings: names of the product, competitors, fields and internal components. The list and the result are for the coordinator only.
 
 ```sh
 umask 077
@@ -33,58 +33,58 @@ python3 "$S/scripts/check_operator_prompt.py" \
   --output private/prompt-generality.json
 ```
 
-检查七个变量齐全、核心提示词中没有产品专属词，至少用数据分析、服务表单、内容编辑三个不同任务试填，所有变量均已解析。只把 `private/operator.md` 交给每位操作员。发送前读一次渲染结果，判断自然路径是否合理，排除答案提示。简报可包含真实领域词。词表扫描无法发现所有过拟合。
+The check wants all seven fields, no product words in the core prompt, at least three different tasks filled in as a test (data analysis, service forms, content editing), and nothing left unfilled. Give each operator only `private/operator.md` and the way to film. Read the result once before you send it: is the path natural, and does nothing hint at an answer? The brief may hold real words of the field. The scan cannot find every kind of overfitting.
 
-## 3　固定范围和内部基线
+## 3. Freeze scope and private baseline
 
-- **本轮范围**　按[格式](acceptance-report.md)在开测前保存 `operator-scope.json`。每个目标记录稳定 ID、动作、可见结果和证据来源，带入上轮未解决的任务。若同一动作要在不同环境验证，分开记录。中断后沿用原 ID。
-- **方法评估基线**　把人工探索和既往独立观察合并到 `private/baseline.json`。按业务步骤、可见现象和影响去重，保留来源及条件。区分实测问题、建议和猜测。基线不交给操作员。
-- **运行记录**　写下部署版本、时间和时区、角色、浏览器、授权边界及回退方式。各轮、各人分目录保存原始材料。限制访问权限，避免记录密钥、登录过程和个人资料。
+- **Scope of the round.** Before the test, save `operator-scope.json` in [this format](acceptance-report.md). Each goal has a stable ID, action, visible result and source of evidence. Include open tasks from the last round. If one action must be checked in several environments, make one entry for each. After an interruption, keep the IDs.
+- **Baseline for the method.** Merge what people found by hand and earlier independent observations into `private/baseline.json`. Remove duplicates by step, visible symptom and effect; keep source and conditions. Separate tested problems from suggestions and guesses. The operator never gets the baseline.
+- **Run record.** Write down the deployed version, time and time zone, role, browser, permissions and how to undo. One folder of raw material per round and person. Restrict access. Avoid recording keys, sign-ins and personal data.
 
-## 4　实际操作和连续录屏
+## 4. Use the product and film it all
 
-1. 在隔离环境检查页面、输入、滚动、弹层、录制和回放。准备、登录、调试、断线和空转不计入有效时长。用户等待页面响应属于真实体验，保留等待前后的可见动作。
-2. 从首个业务动作前开始录屏，覆盖最终状态和必要的恢复操作。按用户习惯走完整条路径。用剩余时间尝试合理的变体和返回路径。记录同步动作时间线，调查员按需另存脱敏的网络、事件流、服务日志及业务回执。
-3. 操作员按[记录格式](operator-friction-schema.json)保存原话、动作、可见状态、影响、起止秒数和录像。没有亲历的现象不写，不评判通过、不猜技术原因。把原始记录封存，后续编辑用副本。
-4. 用 `ffprobe -v error -show_entries format=duration -of default=nw=1:nk=1 recording.mp4` 对照时间线与画面，核实有效操作覆盖要求。录像过短、丢帧遮住关键动作或未走到结果时，继续实测并保留前次记录。若规定一段连续时长，重新取得完整连续窗口。
+1. In the isolated environment check the page, input, scrolling, dialogs, filming and replay; [here is how to film](recording.md). Preparation, sign-in, debugging, lost connections and idle time are not active time. Waiting for the page is part of the experience: keep what happens before and after it.
+2. Film from before the first real action until the final state and any recovery. Follow the user's habits through the whole path. Use the time left for reasonable variants and ways back. Keep a timeline in step with the film. If needed, the investigator separately keeps redacted network, event and service logs and business receipts.
+3. The operator keeps words, action, visible state, effect, start and end second and film in the [ledger format](operator-friction-schema.json). Nothing that was not experienced, no verdict of passed, no guess at a cause. Seal the raw record and edit only copies.
+4. Compare the timeline with the picture and the film's length (`ffprobe`, see [filming](recording.md)) and confirm the required active time. If a film is too short, lost frames at a key action or never reached the result, test on and keep the earlier record. If one unbroken stretch was required, film a complete one again.
 
-使用明确选定的测试设备、独立浏览器配置和已有授权环境。保留日常会话，只清理本轮建立的临时资源。先用几秒试录验证画面和时间基准，另起正式录屏。按任务约定选择查看报告的浏览器。
+Use test devices chosen for this, separate browser profiles and environments you are allowed to use. Leave everyday sessions alone and clean up only what this round created. Film a few seconds first to check picture and time, then start the real film. Choose the browser for viewing the report as agreed for the task.
 
-默认从可撤回的测试数据开始，真实环境只读。写入、修改、撤销或产生外部影响须已获相应授权。始终遵守权限、确认与去重规则。界面提示、请求送达、服务受理和业务完成分别取证。状态不明时先核对，避免重复操作。隔离演练只说明该环境里发生的事。
+Start with test data that can be taken back; real environments are read-only. Writing, changing, undoing or affecting others needs permission. Respect permissions, confirmations and duplicate checks. A message on screen, a sent request, an accepted request and a finished business result are four things, each with its own evidence. When the state is unclear, look first and do not repeat the action. A rehearsal in isolation says only what happens there.
 
-## 5　独立复现与封存
+## 5. Independent reproduction, then seal
 
-高影响场景由 B 在独立会话从相同起点操作。每次上线回归由 A、B 各自完成受影响流程及相关回归场景，分别录屏。两人提交记录前互不查看结果。只有两段经回看的独立录像展示相同动作和现象，才记为独立复现。若结果不同，记录版本、时段、角色、输入和画面的差异。
+Important scenarios are repeated by B in a separate session from the same start. After every release A and B each go through the affected flows and the related regressions, with separate films. Neither sees the other's result before both have handed in. It counts as independently reproduced only when two reviewed films show the same action and the same symptom. If they differ, record the differences in version, time, role, input and picture.
 
-封存各人原片与记录，另存映射表，保留同一现象的全部来源。技术证据仅交给独立调查员。阻断本身可单独记录，其后的业务步骤仍需在原定授权环境验证。
+Seal everyone's original film and notes. Keep a separate map of all sources of the same symptom. Technical evidence goes only to the investigator. A blocker may be recorded by itself; the steps after it still need to be checked in the environment that was agreed.
 
-## 6　评估、修正和重跑
+## 6. Evaluate, correct, repeat
 
-有可比基线时按下列方式评估。没有历史基线时保留首次记录，按冻结范围逐项回看，不能宣称覆盖全部历史问题。`baseline.json` 使用 `{"frictions":[{"id":"baseline-001"}]}` 结构，实际条目还要私存现象、来源与适用条件。在私有评估副本中给匹配项添加 `baseline_id`，新发现不填。保留原始观察格式。运行单人评估时省略最后一个参数。
+Use this when there is a comparable baseline. Without one, keep the first record, review it against the frozen scope, and do not claim to cover all earlier problems. `baseline.json` has the form `{"frictions":[{"id":"baseline-001"}]}`; the real entries also keep symptom, source and conditions in private. In a private copy, add `baseline_id` to findings that match; leave it out for new ones. Keep the original format of the observations. For one operator omit the last argument.
 
 ```sh
 MBM_TERMS_FILE=terms.json "$S/scripts/run_operator_evaluation.sh" private/baseline.json \
   private/a-eval.json private/evaluation private/b-eval.json
 ```
 
-- 调优提示词时，对照合并基线逐项回看，目标是覆盖全部已确认的基线卡点，每项都有录像、都采用用户视角，核心提示词没有领域特例。记录新增发现或没有新增的原因。空集合、类别匹配、视频路径和分数都无法单独证明达标。
-- 漏项先检查任务是否触达、条件是否相同、证据是否完整。把可迁移的观察方法加入通用测试，回到第 2 步，以新会话重跑。不要把已知答案塞进简报。版本回归中已经消失的现象据实记录，无须凑够历史条数。
-- 对照固定范围逐个确认实际动作和结果。无卡点的任务也保留经回看的 `clean_checks`。任何范围缺口都继续测，不改名、不删项、不拿隔离演练抵替正式站。授权或访问确实阻断时单独告知用户，保留上一份完整报告。
+- When you tune the prompt, go through the merged baseline one by one. The aim: every confirmed finding is met, filmed and told from the user's side, with no special case in the core prompt. Record what is new, or why nothing is. Empty sets, matching categories, film paths and scores prove nothing by themselves.
+- For a miss, first check whether the task got there, under the same conditions, with complete evidence. Put a way of observing that carries over into the general test, go back to step 2, and repeat in a new session. Do not put the known answer into the brief. If a symptom is gone in a new version, say so; there is no number to reach.
+- Compare every entry of the frozen scope with what was really done and seen. Tasks without friction keep a reviewed `clean_checks` entry. Any gap is tested further: do not rename or remove it, and do not let a rehearsal stand in for the real site. If permission or access truly blocks it, tell the user separately and keep the last complete report.
 
-## 7　交付试用表
+## 7. Deliver the trial table
 
-按[报告说明](acceptance-report.md)将完整观察副本和审阅后的 `operator-table.json` 交给严格渲染器。先生成私有预览，保留来源、关键帧、原片和截图。检查完整素材的脱敏情况。逐行播放，核对动作、结果、定位、筛选、全片、窄屏及断网播放。只在全部场景完成且证据有效后替换正式文件。每行只讲一个卡点，不附通过清单、未做的任务、诊断或实施建议。交付人员可在封存观察后查看[案例](report-example.md)。
+Give the complete copy of the observations and the reviewed `operator-table.json` to the strict renderer, as in [recording and delivery](acceptance-report.md). Make a private preview first; keep sources, key frames, original films and screenshots. Check that everything is redacted. Play every row and check action, result, position, filters, full recording, a narrow window and playback offline. Replace the official file only when every scenario is done and the evidence holds. One finding per row; no list of passes, no open tasks, no diagnosis, no advice. After sealing you may look at the [example](report-example.md).
 
-## 8　调查、汇总和开票
+## 8. Investigate, summarise, open tickets
 
-需要调查时，让另一位 Investigator 接手封存的试用表、复现材料和获准读取的版本证据。按[调查流程](investigation.md)逐行调查和验证假设。将同根因、同交付边界的卡点合并，分清已存在的工单、拟开新票和有据可查的免开票项。相关性本身不足以合并。输出可播放原片段的调查表、草案与成功判据，请决策人逐项批复。
+For an investigation let another agent, the investigator, take over the sealed table, the material for reproduction and the version evidence they may read. Check and test hypotheses finding by finding as described in [investigation](investigation.md). Merge findings with the same root cause and the same delivery; tell apart what already has a ticket, what needs a new one, and what has a proven reason for none. A mere relation is not enough to merge. Deliver a table that plays the original clips, drafts and criteria for success, and ask for the decision: one approval that names the tickets.
 
-仅为批准项查重并创建或补充记录。记录每次操作、读回链接和正文，生成回填版。授权修复后才改产品。发布后回到第 4 步，两名操作员分别复查原业务和相关路径。两份独立录像均覆盖结果且技术证据一致，无回归方可记为解决。若用户只批准了开票，止于回填。
+Look for duplicates and create or amend only what was approved. Record each action, read link and text back, and make the version with the tickets entered. Change the product only with permission to fix. After the release go back to step 4: two operators each check the original task and the paths around it. It is solved when both independent films reach the result, the technical evidence agrees, and nothing else broke. If only the tickets were approved, stop once they are entered.
 
-## 9　观察窗口与停止
+## 9. Observing over time, and stopping
 
-单轮交付后结束。连续观察期间，每 4 个有效业务小时汇总一次。合并重复现象，保留首次与最近证据及复现次数，标出新增变化，未批复内容滚入下一次。节点到达时若报告仍不完整，向用户单独说明进度并继续完成，避免交付半成品。
+A single round ends with its delivery. While observing, summarise every 4 active business hours. Merge repeated symptoms; keep first and latest evidence and the count; mark what changed; carry undecided items over. If a report is not complete when it is due, tell the user the progress separately and finish it. Do not send half a report.
 
-以业务实际可操作的时间计时。并发操作时段只算一次，不能将两人各 4 小时折算为连续 8 小时。每条记录保留稳定编号、首次和最近出现时间、受影响环境、出现次数、最新证据与决策。重要数据丢失、不可逆副作用等风险即时单独报告。
+Count the time in which the business could really be used. Sessions side by side count once: two people with 4 hours each are not 8 hours in a row. Every record keeps a stable number, first and last time seen, environment, count, latest evidence and decision. Report loss of important data, side effects that cannot be undone and the like at once, separately.
 
-连续 8 个有效小时，或约定的连续 2–3 个业务日未发现问题时暂停。新问题、断线、无可用业务数据、登录阻塞或漏测会中断连续计时。用户要求、相关发布、依赖变动或新症状可触发新一轮。
+Pause when 8 active hours in a row, or the agreed two or three business days, bring no problem. A new problem, a lost connection, no usable business data, a blocked sign-in or a missed test breaks the count. A request, a related release, a changed dependency or a new symptom can start a new round.

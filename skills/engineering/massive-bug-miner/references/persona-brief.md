@@ -1,42 +1,42 @@
-# 操作员任务简报
+# The operator's brief
 
-## 开场短问 · 协调人使用
+## Short questions at the start, for the coordinator
 
-先读已有材料，写出一句话“谁按什么习惯，在什么环境，完成什么任务，停在哪里”。能写清就直接开工。以下是挑选问题的顺序，不逐项照问。
+Read what there is and write one sentence: who, with which habits, in which environment, does which task, and stops where. If you can write it clearly, start. The table gives the order for choosing a question; do not ask them all. Ask in the user's language.
 
-| 哪种分歧值得问 | 一个可直接采纳的问法 |
+| Which fork is worth a question | A way to ask that can simply be accepted |
 | --- | --- |
-| 同一入口可走向不同的业务结果 | 这轮以“保存后重新打开并看到改动”为终点，可以吗？这样能验证用户离开后还能继续。 |
-| 两类用户的自然路径不同 | 建议按每天处理多条记录的熟练用户来试，可以吗？他们通常会连续切换记录。 |
-| 目标需要选定环境或操作边界 | 建议在已有的测试空间走到预览，可以吗？这样能看到完整内容，也不会对外发送。 |
+| The same entry leads to different results | Shall this round end with "save, open again and see the change"? That shows whether a user can leave and come back. |
+| Two kinds of users would take different paths | I suggest a practised user who handles many records a day. Is that right? They usually switch from record to record. |
+| The goal needs a choice of environment or limits | I suggest the existing test space, up to the preview. Is that right? It shows everything and sends nothing out. |
 
-1. 同一轮只问相互独立的问题，首轮不超过两题。若终点的选择会决定用户角色，先只问终点。有问卷控件时把独立问题放在一张问卷里，推荐选项排在首位，允许自由填写。纯文本时每题一句话，可直接答“按推荐”或给出替代方案。
-2. 收到回答后重新判断，顺带解决的分歧不再问。仅在出现关键依赖时追问一次，总计最多三题。把答案合成一句试用范围继续执行，省去重复确认。若用户让你自行判断，优先采用已授权、可回退的最小范围。
-3. 界面入口、可见能力、项目配置等事实自行核实。竞品不明确时沿用同类产品的常见使用习惯。时长、人数和报告格式沿用约定。若仍缺必要的访问条件，先做独立部分并单独说明阻塞，不能用推荐答案代替实质授权。
-4. 交给操作员前抽掉历史答案、验收标准和暗示性措辞。用户说“总数好像不刷新”，可将任务写成“保存一条记录，回到列表找回它”，不提示去盯总数。
+1. Ask only independent questions in one round, two at most in the first. If the end point decides the role, ask for the end point first. With a form, put independent questions in one, the recommended option first, free text allowed. In plain text, one sentence per question that can be answered with "as recommended" or an alternative.
+2. After the answer judge again and drop forks it settled. Follow up once, only for a dependency that matters, three questions in total. Put the answers into one sentence of scope and go on without another confirmation. If the user leaves it to you, choose the smallest scope that is permitted and can be undone.
+3. Find out facts such as entry points, visible features and project settings yourself. If no competitor is named, use the common habits of similar products. Time, number of people and report format stay as agreed. If a necessary access is missing, do the independent part and name the obstacle separately. A recommended answer never replaces real permission.
+4. Before the handover take out earlier answers, criteria and suggestive wording. If the user says "the total does not seem to refresh", the task can read "save a record, go back to the list and find it". Do not tell the operator to watch the total.
 
-## 写入简报
+## Filling in the brief
 
-协调人先确定一次端到端任务。只把下表七个值填入[通用提示词](operator-prompt.md)。给两位操作员相同的业务目标和授权边界，允许各自选择路径。
+The coordinator first fixes one end-to-end task. Put only the seven values below into the [operator prompt](operator-prompt.md). Write them in the language the represented user speaks. Give both operators the same goal and limits, and let each choose the path.
 
-| 变量 | 要填的内容 | 示例 |
+| Field | What it holds | Example |
 | --- | --- | --- |
-| `user_profile` | 代表谁、经验和使用频率 | 每天整理稿件的内容编辑 |
-| `product_positioning` | 用户把产品用在哪个工作环节 | 团队交付前的编辑与审阅工具 |
-| `competitor_baseline` | 熟悉的同类工具和自然习惯 | 习惯在协作文档中编辑，关掉标签页后从列表找回稿件 |
-| `business_outcome` | 从用户视角可以核对的最终结果 | 回到列表重新打开刚才的草稿，核对改动 |
-| `task_steps` | 起点、自然动作、终点和下方能力说明 | 找到自己的草稿，改标题，预览并重新打开 |
-| `environment` | 入口、环境、角色、允许的写操作及停止点 | 测试空间，仅可改自己的临时草稿，禁止发布或通知 |
-| `time_budget` | 有效操作时长，排除准备过程 | 每人 5 分钟 |
+| `user_profile` | who, experience, how often | a content editor who sorts drafts every day |
+| `product_positioning` | the step of work the product is used for | the team's tool for editing and review before delivery |
+| `competitor_baseline` | similar tools they know, natural habits | used to editing in shared documents, closes the tab and finds the draft again in the list |
+| `business_outcome` | the final result the user can check | open the draft again from the list and see the change |
+| `task_steps` | start, natural actions, end, and the guide below | find your draft, change the title, preview it, open it again |
+| `environment` | entry, environment, role, permitted writing, stopping point | test space; change only your own temporary draft; do not publish or notify |
+| `time_budget` | active time without preparation | 5 minutes each |
 
-## 页面原子能力说明
+## Guide to the controls
 
-开始前提供一张中性的操作速查表，附在 `task_steps` 中。每行一个可执行动作，写清可见入口和边界。仅说明用户能做什么，不透露历史反馈、隐藏诊断、易错点、评估要求或该走的唯一顺序。没有可验证的入口时避免杜撰。
+Prepare a neutral quick reference and add it to `task_steps`. One action per line, with its visible control and its limit. Say only what the user can do, without earlier feedback, hidden diagnosis, known traps, what is judged, or one right order. If a control cannot be verified, do not make one up.
 
-| 所在区域与可见入口 | 可执行动作 | 前提 | 用户能察看的结果 | 动作边界 |
+| Area and visible control | Action | Needs | What the user can see | Limit |
 | --- | --- | --- | --- | --- |
-| 稿件列表的搜索框 | 输入标题片段 | 已进入测试空间 | 列表中的匹配条目 | 只读 |
-| 自己的草稿标题栏 | 编辑标题并保存 | 持有该测试稿的编辑权 | 标题和保存状态 | 仅临时草稿 |
-| 编辑区的预览入口 | 打开预览，再回列表 | 已打开草稿 | 预览内容和列表 | 不公开发布 |
+| Search field of the draft list | type part of a title | being in the test space | matching entries in the list | read-only |
+| Title of your own draft | change and save the title | the right to edit this test draft | title and saved state | temporary draft only |
+| Preview in the editor | open the preview, go back to the list | an open draft | the preview and the list | not published |
 
-协调人另存版本、操作窗口、时区、场景 ID、证据要求及来源。上述示例仅用于说明写法，发给操作员时换成本次产品的实际内容。
+The coordinator separately keeps version, time window, time zone, scenario IDs, evidence needed and sources. The examples only show how to write it; replace them with this product's real content.

@@ -1,8 +1,7 @@
 # Operator report with in-table video
 
-本文件和 `assets/operator-table.html` 是唯一的 Operator 报告模板来源。生成和交付规则见[报告契约](report-contract.md)。不要用临时 HTML 摘要替代下面的卡点表。
-
-Use `assets/operator-table.html` and the strict renderer for the operator report. The table contains only observed frictions. One click plays the
+Use `assets/operator-table.html` and the strict renderer for the operator report, never a page
+of your own ([report contract](report-contract.md)). The table contains only observed frictions. One click plays the
 relevant clip directly under its row. Readers can filter by source, search,
 sort, jump to the keyframe, expand the player and switch to the full recording.
 
@@ -17,8 +16,8 @@ Do not give historical findings, answers or evaluator notes to the operator.
 ```json
 {
   "cases": [
-    {"id":"save","goal":"保存改动并重新找到记录","source":"预览站"},
-    {"id":"restore","goal":"重新进入页面并找回草稿","source":"预览站"}
+    {"id":"save","goal":"Save a change and find the record again","source":"Preview"},
+    {"id":"restore","goal":"Come back to the page and find the draft","source":"Preview"}
   ]
 }
 ```
@@ -56,31 +55,35 @@ missing setup, skipped action or failed recording never counts as clean.
 
 ```json
 {
-  "title": "试用反馈",
-  "badge": "预览站",
-  "round": "第 1 轮",
+  "title": "Trial feedback",
+  "badge": "Preview",
+  "round": "Round 1",
   "period": "10:00–10:05",
-  "subtitle": "编辑一条记录，离开后再找回它。",
-  "details": [["使用者与目标", "内容编辑按常用文档工具的习惯，回到列表查找刚保存的修改。"]],
+  "subtitle": "Edit a record, leave, and find it again.",
+  "details": [["User and goal", "A content editor with the habits of common document tools goes back to the list to find the change just saved."]],
   "rows": [
     {
-      "id": "friction-001", "operator": "A", "area": "内容管理", "task": "找回记录",
-      "headline": "保存后列表里没看到新标题",
-      "impact": "我得重新搜索才能继续编辑。",
-      "detail": "保存提示消失后，列表仍显示旧标题。重新搜索后才出现新标题。",
-      "cases": ["save"], "source": "预览站", "reviewed": true,
+      "id": "friction-001", "operator": "A", "area": "Managing content", "task": "Find the record again",
+      "headline": "The list does not show my new title after saving",
+      "impact": "I have to search again before I can go on editing.",
+      "detail": "After the saved message is gone, the list still shows the old title. The new one appears only after another search.",
+      "cases": ["save"], "source": "Preview", "reviewed": true,
       "start": 2, "focus": 4.5, "end": 7
     }
   ],
   "clean_checks": [
     {
-      "id": "restore", "source": "预览站", "reviewed": true,
+      "id": "restore", "source": "Preview", "reviewed": true,
       "recording": "proofs/session.mp4", "start": 12, "focus": 16, "end": 19,
-      "observation": "重新打开草稿，标题和正文保留了离开前的修改。"
+      "observation": "The draft opened again with the title and text it had before."
     }
   ]
 }
 ```
+
+The labels follow the language of the findings. `"lang": "en"` in this file, or `--lang`,
+overrides that. `user_words` from the ledger go into the phone report as they were said,
+beside a shorter `headline`: redact them in the consolidated copy if you must.
 
 Use original video seconds for `start`, `focus` and `end`. Optional `crop` values
 are even pixels in x, y, width, height order. `--crop-top N` excludes a header
@@ -114,6 +117,7 @@ or a network connection. Publish by replacing the file only after this check.
 
 The notes summarize the represented user, product context, competitor habit,
 goal, time window and environments. State any simulation boundary plainly.
-Keep clean observations and technical findings out of the operator table. For an authorized investigation use [the separate review](investigation.md). Carry existing
+Keep clean observations and technical findings out of the operator table. For an authorized investigation use [the separate review](investigation.md),
+for a phone the [phone report](report-contract.md). Carry existing
 frictions into the next review until the requester acts. Obtain approval
 before opening issues or implementing product changes.

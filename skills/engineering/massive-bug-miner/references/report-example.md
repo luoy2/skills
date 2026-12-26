@@ -1,42 +1,50 @@
-# 虚构示例 · 找回刚保存的标题
+# Invented example: finding the title just saved
 
-此例只展示交接格式。实际使用时，以本轮试用表的散列、编号、时间和复现证据替换示例值。真实报告和录像保留在授权的私有运行目录。协调人可在封存后查阅本机 `~/.local/state/massive-bug-miner/examples/` 中的历史案例。
+It only shows the format of the handover. In real use replace hash, IDs, times and evidence with those of this round's trial table. Real reports and films stay in the authorised private run folder. After sealing, the coordinator may look at earlier cases in `~/.local/state/massive-bug-miner/examples/` on this computer.
 
-| 用户要做的事 | 用户原话 | 可见结果 | 影响 | 原片 |
+| What the user wanted | The user's words | What was seen | Effect | Original film |
 | --- | --- | --- | --- | --- |
-| 回列表找稿件 | 我刚刚改的标题去哪儿了？ | 已提示保存，回列表仍是原标题，刷新后看到新标题。 | 得停下来重新确认改动有没有保留。 | 2.00–7.00 秒 |
+| Find the draft in the list | Where did the title go that I just changed? | It said saved. Back in the list the old title was there; after a reload the new one. | Has to stop and check whether the change was kept. | 2.00–7.00 s |
 
-调查员对照保存后的列表和重新载入的列表，判断证据能解释的范围。该例对应[试用报告示例](acceptance-report.md)中的第一行。实际生成时，把占位散列换成[调查流程](investigation.md)读出的值。
+The investigator compares the list after saving with the list after a reload, and judges how far the evidence goes. The case matches the first row of the [example trial table](acceptance-report.md). Replace the placeholder hash with the value read as described in [investigation](investigation.md).
 
 ```json
 {
   "operator_sha256": "REPLACE_WITH_OPERATOR_SHA256",
-  "run": "编辑体验第 1 轮 · 2026-06-05 10:00–10:05 UTC · 操作员 A",
-  "version": "预览站 v1.2 · 临时稿件 · 未对外发布",
+  "run": "Editing, round 1 · 2026-06-05 10:00–10:05 UTC · operator A",
+  "version": "Preview v1.2 · temporary draft · nothing published",
+  "tracker": "https://github.com/example/notes",
   "findings": [
     {
       "id": "friction-001",
-      "reproduction": "在同一预览版本用另一篇临时稿件复现，直接返回和重新加载的结果不同。",
-      "analysis": "直接返回时列表沿用保存前的标题。重新加载后可见已保存的新值。",
-      "evidence": "对照记录 R2 中，保存响应和刷新后读取的标题一致。返回列表时沿用了旧条目。",
-      "limits": "仅覆盖本次会话中的标题更新，未观察到内容丢失。",
+      "reproduction": "Reproduced in the same preview version with another temporary draft: going back and reloading give different results.",
+      "analysis": "Going straight back, the list keeps the title from before the save. After a reload it shows the saved one.",
+      "evidence": "In comparison R2 the title in the save response and the title read after the reload agree. The list reused the old entry on the way back.",
+      "limits": "Covers only the change of a title in this session. No content was seen to be lost.",
+      "stills": [
+        4.5,
+        6.5
+      ],
       "proposal": "A"
     }
   ],
   "proposals": [
     {
       "id": "A",
-      "title": "保存成功后在列表显示新标题",
-      "steps": ["打开自己的临时稿件并改名", "保存，返回列表，再重新载入列表对照"],
-      "expected": "直接返回与刷新后看到同一个新标题。",
-      "scope": "只涉及当前空间的稿件列表和编辑页。",
+      "title": "Show the new title in the list after a successful save",
+      "steps": [
+        "Open your own temporary draft and change its title",
+        "Save, go back to the list, then reload the list and compare"
+      ],
+      "expected": "Going straight back shows the same new title as a reload.",
+      "scope": "Only the draft list and the editor of the current space.",
       "criteria": [
-        "把标题甲改为乙，收到保存成功后无需刷新即可在列表和详情看到乙。",
-        "模拟保存失败，列表仍显示甲，编辑页保留未提交的修改并可重试。"
+        "Change title one to two. After the saved message, list and detail show two without a reload.",
+        "Simulate a failed save. The list still shows one, and the editor keeps the change that was not saved and lets you try again."
       ]
     }
   ]
 }
 ```
 
-若同一现象已由同项目工单跟踪，将 `"proposal": "A"` 换成 `"existing": "https://example.org/issues/42"`，并从 `proposals` 删除不再被引用的草案。若没有需要开票的问题，写明 `no_issue` 理由。两种情况都保留原片与分析。
+If a ticket of the same project already tracks the symptom, replace `"proposal": "A"` with `"existing": "https://example.org/issues/42"` and delete drafts that are no longer used. If no ticket is needed, give the reason in `no_issue`. Keep film and analysis in both cases.

@@ -12,6 +12,7 @@ import re
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+from labels import labels, language
 from render_operator_report import read, text, unique, write_report
 
 
@@ -78,6 +79,9 @@ def read_operator(path):
             used.add(clip)
     if used != clips.keys():
         raise ValueError("Unreferenced media in operator report")
+    # Reports made before the labels had a language carry none. The labels come from the installed table.
+    report["lang"] = language(report.get("lang"), report)
+    report.pop("labels", None)
     return report, clips, digest(data)
 
 
@@ -99,21 +103,24 @@ def draft(item, members, report, origin):
     title = text(item["title"], "title")
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,39}", key) or "\n" in title:
         raise ValueError("Use a simple proposal ID and a one-line title")
-    body = ["## 问题来源", "", origin["run"], "", "版本与环境　" + origin["version"],
-            "", "试用表 SHA-256　`" + origin["operator_sha256"] + "`"]
+    w = labels(report["lang"])
+    gap = w["between"]
+    body = ["## " + w["ticket_source"], "", origin["run"], "", w["version"] + gap + origin["version"],
+            "", w["table_sha"] + gap + "`" + origin["operator_sha256"] + "`"]
     for r in members:
         obs = r["review"]
         source = " · ".join(filter(None, (report["sources"][r["kind"]], r.get("operator"))))
-        body += ["", f"### 原表 {r['num']:02d} · {r['key']} · {r['task']}", "",
-                 f"{source}　{r['start']:.2f}–{r['end']:.2f} 秒",
-                 "", r["headline"], "", r["detail"], "", "影响　" + r["impact"],
-                 "", "复现　" + obs["reproduction"], "", "调查　" + obs["analysis"],
-                 "", "证据　" + obs["evidence"], "", "边界　" + obs["limits"]]
+        seconds = w["seconds"].format(start=f"{r['start']:.2f}", end=f"{r['end']:.2f}")
+        body += ["", f"### {w['table_row'].format(n=format(r['num'], '02d'))} · {r['key']} · {r['task']}", "",
+                 source + w["apart"] + seconds,
+                 "", r["headline"], "", r["detail"], "", w["effect"] + gap + r["impact"],
+                 "", w["reproduction"] + gap + obs["reproduction"], "", w["found"] + gap + obs["analysis"],
+                 "", w["evidence"] + gap + obs["evidence"], "", w["limits"] + gap + obs["limits"]]
     provenance = "\n".join(body)
-    body += ["", "## 复现步骤", ""]
+    body += ["", "## " + w["steps"], ""]
     body += [f"{i}. {s}" for i, s in enumerate(lines(item, "steps"), 1)]
-    body += ["", "## 预期结果", "", text(item["expected"], "expected"),
-             "", "## 范围", "", text(item["scope"], "scope"), "", "## 验收条件", ""]
+    body += ["", "## " + w["expected"], "", text(item["expected"], "expected"),
+             "", "## " + w["scope"], "", text(item["scope"], "scope"), "", "## " + w["criteria"], ""]
     body += [f"- [ ] C{i} {s}" for i, s in enumerate(lines(item, "criteria"), 1)]
     markdown = "\n".join(body)
     return {"id": key, "title": title, "body": markdown, "body_sha256": fingerprint(markdown),
@@ -121,13 +128,40 @@ def draft(item, members, report, origin):
             "rows": [r["num"] for r in members]}
 
 
-def verify_receipts(receipts, tickets):
+def tracker_home(value):
+    """Where the tickets go: a repository or a project, not one of its issues."""
+    link = tracker_link(value).rstrip("/")
+    parts = urlsplit(link)
+    if parts.fragment or parts.hostname == "github.com" and len(parts.path.strip("/").split("/")) != 2:
+        raise ValueError("Name the tracker by the address of its repository or project")
+    return link
+
+
+def in_tracker(link, home):
+    a, b = urlsplit(link), urlsplit(home)
+    return a.hostname == b.hostname and (
+        b.hostname != "github.com" or a.path.lower().startswith(b.path.lower() + "/"))
+
+
+def check_offer(offer, approved, tickets, tracker):
+    """What was opened is what the person saw: the same tracker, the same title, the same text."""
+    offered = unique(offer["tickets"], "offered ticket")
+    if offer["tracker"] != tracker:
+        raise ValueError("The approval was for another tracker")
+    for key in approved:
+        if key not in offered or any(offered[key][f] != tickets[key][f] for f in ("title", "body_sha256")):
+            raise ValueError(f"Ticket {key} is not the one that was offered for approval. Send a new report")
+
+
+def verify_receipts(receipts, tickets, tracker=None, offer=None):
     check_keys(receipts, "approved receipts")
     approved = lines(receipts, "approved")
     confirmations = unique(receipts["receipts"], "receipt")
     if (len(set(approved)) != len(approved) or set(approved) != confirmations.keys()
             or not set(approved) <= tickets.keys()):
         raise ValueError("Read back exactly the approved proposals")
+    if offer is not None:
+        check_offer(offer, approved, tickets, tracker)
     urls = set()
     for key, result in confirmations.items():
         check_keys(result, "id key url title body verified")
@@ -136,18 +170,21 @@ def verify_receipts(receipts, tickets):
                 or fingerprint(text(result["body"], "body")) != ticket["body_sha256"]):
             raise ValueError(f"Tracker read-back mismatch for {key}")
         link = tracker_link(result["url"])
+        if tracker and not in_tracker(link, tracker):
+            raise ValueError(f"{key} was opened outside the approved tracker")
         if link in urls:
             raise ValueError("Duplicate receipt. Consolidate before filing")
         urls.add(link)
         ticket["receipt"] = {"key": text(result["key"], "issue key"), "url": link}
 
 
-def assemble(report, review, sha, receipts=None):
-    check_keys(review, "operator_sha256 run version findings proposals")
+def assemble(report, review, sha, receipts=None, offer=None):
+    check_keys(review, "operator_sha256 run version tracker findings proposals")
     if review["operator_sha256"] != sha:
         raise ValueError("The review identifies a different operator report")
     origin = {"operator_sha256": sha, "run": text(review["run"], "run"),
               "version": text(review["version"], "version")}
+    tracker = tracker_home(review["tracker"]) if "tracker" in review else None
     observations = unique(review["findings"], "investigation")
     proposals = unique(review["proposals"], "proposal")
     if observations.keys() != {r["key"] for r in report["rows"]}:
@@ -155,7 +192,7 @@ def assemble(report, review, sha, receipts=None):
     groups = {key: [] for key in proposals}
     for r in report["rows"]:
         obs = observations[r["key"]]
-        check_keys(obs, "id reproduction analysis evidence limits proposal existing no_issue")
+        check_keys(obs, "id reproduction analysis evidence limits stills proposal existing no_issue")
         note = {k: text(obs[k], k) for k in ("reproduction", "analysis", "evidence", "limits")}
         if sum(k in obs for k in ("proposal", "existing", "no_issue")) != 1:
             raise ValueError("Choose exactly one disposition per finding")
@@ -174,10 +211,10 @@ def assemble(report, review, sha, receipts=None):
         raise ValueError("Orphan or case-colliding proposal")
     tickets = {k: draft(p, groups[k], report, origin) for k, p in proposals.items()}
     if receipts is not None:
-        verify_receipts(receipts, tickets)
-    suffix = "调查与拟票" if tickets else "调查结果"
-    report["title"] += " · " + ("工单回填" if receipts is not None else suffix)
-    report["review"] = {**origin, "tickets": list(tickets.values())}
+        verify_receipts(receipts, tickets, tracker, offer)
+    kind = "title_filed" if receipts is not None else "title_drafts" if tickets else "title_review"
+    report["title"] += " · " + labels(report["lang"])[kind]
+    report["review"] = {**origin, "tracker": tracker, "tickets": list(tickets.values())}
     return tickets
 
 
@@ -191,6 +228,16 @@ def export(directory, tickets):
                                            encoding="utf-8")
 
 
+def read_filing(args):
+    """The receipts, and what had been offered for approval before them."""
+    receipts = read(args.receipts) if args.receipts else None
+    offer = read(args.offer) if getattr(args, "offer", None) else None
+    if args.receipts and not isinstance(receipts, dict) or offer is not None and (
+            receipts is None or not isinstance(offer, dict)):
+        raise ValueError("Expected verified receipts, and an offer only together with them")
+    return receipts, offer
+
+
 def build(args):
     original = args.operator.resolve()
     output = args.output.resolve()
@@ -198,10 +245,7 @@ def build(args):
             or output.suffix.lower() != ".html"):
         raise ValueError("Use a separate HTML file beside the original operator report")
     report, clips, sha = read_operator(original)
-    receipts = read(args.receipts) if args.receipts else None
-    if args.receipts and not isinstance(receipts, dict):
-        raise ValueError("Expected verified receipts")
-    tickets = assemble(report, read(args.review), sha, receipts)
+    tickets = assemble(report, read(args.review), sha, *read_filing(args))
     if args.drafts:
         export(args.drafts, tickets)
     write_report(report, clips, output)
@@ -211,7 +255,7 @@ def build(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for key in ("operator", "review", "output", "receipts", "drafts"):
+    for key in ("operator", "review", "output", "receipts", "offer", "drafts"):
         parser.add_argument("--" + key, type=Path, required=key in {"operator", "review", "output"})
     args = parser.parse_args()
     try:

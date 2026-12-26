@@ -16,12 +16,14 @@ import unicodedata
 from pathlib import Path
 from urllib.parse import quote
 
+from labels import LANGUAGES, labels, language
+
 TEMPLATE = Path(__file__).resolve().parents[1] / "assets" / "operator-table.html"
 FORMATS = {".webm", ".mp4", ".mov", ".m4v", ".ogv"}
 IMAGE_FORMATS = {".png", ".jpg", ".jpeg", ".webp"}
 # These are workflow markers. A quoted product state (e.g. "Pending") can be an observation.
 INCOMPLETE = re.compile(
-    r"待(?:补测|补录|补验|核对|复测|验证|复现|确认|测试|取证)|缺录屏|尚未验证|需要补测|仍需补测|待办事项|等待补测|待重测|awaitingretest|needsretest|pendingretest|未核验|未补测",
+    r"待(?:补测|补录|补验|核对|复测|验证|复现|确认|测试|取证)|缺录屏|尚未验证|需要补测|仍需补测|待办事项|等待补测|待重测|awaitingretest|needsretest|pendingretest|tobe(?:re)?tested|notyet(?:re)?tested|stilltotest|未核验|未补测",
     re.IGNORECASE,
 )
 INTERNAL = {
@@ -177,16 +179,16 @@ def encode(path, start, end, temp, mask_top, crop):
     return base64.b64encode(temp.read_bytes()).decode("ascii")
 
 
-def legacy_details(brief):
-    fields = [
-        ("user_profile", "试用者"),
-        ("product_positioning", "产品定位"),
-        ("competitor_baseline", "使用习惯"),
-        ("business_outcome", "试用目标"),
-        ("environment", "环境"),
-        ("time_budget", "计划时长"),
-    ]
-    return [[label, brief[key]] for key, label in fields if brief.get(key)]
+def legacy_details(brief, words):
+    fields = (
+        "user_profile",
+        "product_positioning",
+        "competitor_baseline",
+        "business_outcome",
+        "environment",
+        "time_budget",
+    )
+    return [[words[key], brief[key]] for key in fields if brief.get(key)]
 
 
 def prepare(args):
@@ -210,17 +212,22 @@ def prepare(args):
         raise ValueError("The view must account for every finding exactly once")
     if INTERNAL.intersection(view) or INTERNAL.intersection(scope):
         raise ValueError("Workflow state belongs in the internal work log")
-    details = view.get("details", legacy_details(read(args.brief, {})))
+    spoken = {"title": args.title or view.get("title", ""), "rows": [
+        {"headline": entry.get("headline") or raw[key].get("user_words")} for key, entry in rows.items()]}
+    chosen = language(getattr(args, "lang", None) or view.get("lang"), spoken)
+    words = labels(chosen)
+    details = view.get("details", legacy_details(read(args.brief, {}), words))
     if not isinstance(details, list) or not all(
         isinstance(p, list) and len(p) == 2 for p in details
     ):
         raise ValueError("Details must be pairs")
-    title = text(args.title or view.get("title", "试用反馈"), "title")
+    title = text(args.title or view.get("title", words["default_title"]), "title")
     report = {
         k: text(view.get(k, ""), k, True)
         for k in ("round", "period", "badge", "subtitle")
     }
     report.update(
+        lang=chosen,
         title=title,
         details=[[text(a, "label"), text(b, "about")] for a, b in details],
         rows=[],
@@ -312,6 +319,8 @@ def prepare(args):
             ("detail", "observed_state"),
         ):
             row[field] = text(entry.get(field, item.get(base)), key + " " + field)
+        # As said, before anyone shortened it for the table.
+        row["words"] = text(item.get("user_words", row["headline"]), key + " user_words")
         intervals.append((row, path, a, b, crop))
         report["rows"].append(row)
     # A completed observation with no friction has its own reviewed footage. It never creates a customer row.
@@ -328,7 +337,12 @@ def prepare(args):
     return report, intervals, len(videos), len(required)
 
 
+def safe_json(data):
+    return json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+
+
 def write_report(report, clips, out):
+    words = labels(report["lang"])
     page = TEMPLATE.read_text(encoding="utf-8")
     if "review" in report:
         for name in ("css", "js"):
@@ -338,17 +352,18 @@ def write_report(report, clips, out):
                 raise ValueError("Invalid review marker")
             page = page.replace(marker, extra)
 
-    def safe_json(data):
-        return json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace(
-            "<", "\\u003c"
-        )
-
+    page = re.sub(r"\{\{(\w+)\}\}", lambda m: html.escape(words[m[1]]), page)
     for token in ("<!--VIDEO_DATA-->", "<!--REPORT_DATA-->", "<!--REPORT_TITLE-->"):
         if page.count(token) != 1:
             raise ValueError(f"Invalid template marker {token}")
     page = page.replace("<!--VIDEO_DATA-->", safe_json(clips))
-    page = page.replace("<!--REPORT_DATA-->", safe_json(report))
+    page = page.replace("<!--REPORT_DATA-->", safe_json({**report, "labels": words}))
     page = page.replace("<!--REPORT_TITLE-->", html.escape(report["title"]), 1)
+    save(page, out)
+
+
+def save(page, out):
+    """Replace the file in one step, or leave the last complete one alone."""
     out.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(
         mode="w", encoding="utf-8", dir=out.parent, prefix=".report-", delete=False
@@ -396,6 +411,7 @@ def main():
     for name in ("brief", "evidence-root"):
         ap.add_argument("--" + name, type=Path)
     ap.add_argument("--title")
+    ap.add_argument("--lang", choices=LANGUAGES, help="Labels. Default: the language of the findings")
     ap.add_argument(
         "--crop-top", type=int, default=0, help="Exclude N header pixels from all clips"
     )

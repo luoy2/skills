@@ -1,7 +1,7 @@
 {
   "name": "luoy2-skills",
   "displayName": "Agent Retro",
-  "version": "0.7.2",
+  "version": "0.8.0",
   "description": "Engineering skills for Claude Code. Learn from prior sessions with agent-eval and questionnaire-review, keep work focused with i-have-ocd, and turn recorded product trials into evidence and approved issues with massive-bug-miner.",
   "author": {
     "name": "luoy2",

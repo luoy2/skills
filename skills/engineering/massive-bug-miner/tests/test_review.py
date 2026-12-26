@@ -21,7 +21,7 @@ def source():
                          task="找回记录", headline=f"改动 {num}", detail="旧标题",
                          impact="我得再找一遍", full="private/scene.mp4",
                          shots=["private/frame.jpg"]))
-    page = {"title": "Editor", "rows": rows, "sources": {"s1": "预览"}}
+    page = {"title": "Editor", "lang": "zh", "rows": rows, "sources": {"s1": "预览"}}
     findings = [dict(id=row["key"], reproduction="定向重现", analysis="返回后旧标题仍在",
                      evidence="对照记录 R2", limits="同一会话", proposal="A") for row in rows]
     issue = dict(id="A", title="改名后同步标题", steps=["打开记录", "改名并保存"],
@@ -87,6 +87,41 @@ class ReviewTest(unittest.TestCase):
                 change(self.data)
                 with self.assertRaises(ValueError):
                     self.build()
+
+    def test_ticket_speaks_the_language_of_the_report(self):
+        chinese = self.build()["A"]["body"]
+        self.assertIn("## 验收条件", chinese)
+        self.assertIn("影响　我得再找一遍", chinese)
+        self.page["lang"] = "en"
+        english = self.build()["A"]["body"]
+        self.assertIn("## Acceptance criteria", english)
+        self.assertIn("Effect: ", english)
+        self.assertNotIn("验收条件", english)
+
+    def test_only_what_was_offered_in_the_named_tracker(self):
+        self.data["tracker"] = "https://github.com/example/notes"
+        receipts = self.receipt()
+        receipts["receipts"][0]["url"] = "https://github.com/example/notes/issues/7"
+        ticket = self.build()["A"]
+        offer = {"tracker": self.data["tracker"], "tickets": [
+            {k: ticket[k] for k in ("id", "title", "body_sha256")}]}
+        check = lambda r, o: review.assemble(copy.deepcopy(self.page), self.data, "d"*64, r, o)
+        self.assertEqual(check(receipts, offer)["A"]["receipt"]["key"], "#7")
+        for change in (lambda o: o.update(tickets=[]),
+                       lambda o: o.update(tracker="https://github.com/example/other"),
+                       lambda o: o["tickets"][0].update(body_sha256="0"*64)):
+            other = copy.deepcopy(offer)
+            change(other)
+            with self.assertRaises(ValueError):
+                check(receipts, other)
+        for link in ("https://github.com/example/notes-old/issues/7", "https://example.org/issues/7"):
+            receipts["receipts"][0]["url"] = link
+            with self.assertRaises(ValueError):
+                check(receipts, offer)
+        for home in ("https://github.com/example", "https://github.com/example/notes/issues", "notes"):
+            self.data["tracker"] = home
+            with self.assertRaises(ValueError):
+                self.build()
 
     def test_no_friction_does_not_force_a_ticket(self):
         self.page["rows"].clear()

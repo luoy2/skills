@@ -242,6 +242,28 @@ class ReportTest(unittest.TestCase):
         }
         self.blocked()
 
+    def test_labels_follow_the_findings_or_the_choice(self):
+        self.assertIn("<th scope=\"col\">卡点</th>", self.render())
+        self.item.update(step="Edit", user_words="My title is gone", observed_state="The old title is back.",
+                         impact_on_task="I have to type it again.")
+        self.scope["cases"][0]["source"] = self.row["source"] = "Preview"
+        doc = self.render()
+        self.assertIn('<html lang="en">', doc)
+        self.assertNotRegex(doc, "[\u4e00-\u9fff]")
+        self.assertNotIn("{{", doc)
+        self.view["lang"] = "zh"
+        self.assertIn('<html lang="zh-CN">', self.render())
+        self.args.lang = "en"
+        self.assertIn('<html lang="en">', self.render())
+
+    def test_table_made_before_the_labels_had_a_language(self):
+        doc = self.render()
+        data = json.loads(doc.split('<script id="reportData" type="application/json">')[1].split("</script>")[0])
+        old = {k: v for k, v in data.items() if k not in ("lang", "labels")}
+        self.args.output.write_text(doc.replace(renderer.safe_json(data), renderer.safe_json(old)))
+        report, _, _ = render_review.read_operator(self.args.output)
+        self.assertEqual(report["lang"], "zh")
+
     def test_text_safety(self):
         self.row["detail"] = "</script><b>测试</b>"
         doc = self.render()

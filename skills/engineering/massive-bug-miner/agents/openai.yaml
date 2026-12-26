@@ -1,4 +1,4 @@
 interface:
   display_name: "Massive Bug Miner"
   short_description: "Record user friction, investigate and draft issues"
-  default_prompt: "用 $massive-bug-miner 只在缺少关键信息时简短提问，再按目标用户的习惯试用产品，录下卡点并独立调查，交付行内可播放的 HTML 报告和工单草案，等我批准后再开票。"
+  default_prompt: "Use $massive-bug-miner. Ask only if something essential is missing, then try the product the way its users would, film what gets in the way, investigate it separately, and deliver the report and draft tickets. Open tickets only after I approve them. Answer in my language."

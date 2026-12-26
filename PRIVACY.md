@@ -28,7 +28,9 @@ its scripts sends anything to the author.
 For `massive-bug-miner`, the agent's browser interacts with the product you
 choose. The host agent and its model process the materials used in the task
 under their own settings. The agent can query your tracker and submit approved
-issues or comments. The local report scripts make no tracker calls. Keep
+issues or comments. With the Musagetes inbox connected, the agent sends the phone
+report, with its pictures and drafts, to that inbox for your approval. The local
+report scripts make no tracker calls. Keep
 sensitive materials out of shared reports and review text before filing.
 Opening a tracker link visits the linked service.
 

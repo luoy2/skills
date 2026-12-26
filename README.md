@@ -185,13 +185,24 @@ An operator gets a neutral brief and a short guide to visible controls.
 Keep past findings private until each operator has finished. The first HTML
 table plays a silent clip for each finding. A separate investigator checks
 what happened, groups related findings, and prepares Markdown issues with
-sources and acceptance criteria. Only approved items go to a tracker. The
-local renderer checks the read-back against the approved drafts and adds
-links without rewriting the original report.
+sources and acceptance criteria.
 
-The workflow and report labels are in Chinese. Your agent provides the browser,
-screen recorder and authorized tracker connection. Rendering clips requires Python
-3.9+, ffmpeg with libx264 and ffprobe. The review step also works from a previously
+A third report is made for a phone. It has no video: for each finding it shows
+one to three pictures from the recording, the tester's words, the effect, the
+cause and the draft issue, in one HTML file below 8 MB. The recording stays on
+your computer, and the report names its file and second. It ends with one
+approval that lists the issues and the tracker. Only what you approve is opened,
+and nothing without a named tracker. The local renderer checks the read-back
+against the drafts you were shown and adds links without rewriting the original
+report. If the [Musagetes](https://github.com/luoy2/musagetes) inbox is connected,
+the agent sends the report there; otherwise it asks in the chat.
+[See an example](examples/massive-bug-miner/phone-report.html), with an invented product.
+
+The agent answers in your language. Report labels exist in English and Chinese and
+follow the findings. A [recording guide](skills/engineering/massive-bug-miner/references/recording.md)
+and a small script film the browser with Playwright's command line; other
+recorders work too. Your agent provides the authorized tracker connection.
+Rendering clips and pictures requires Python 3.9+, ffmpeg with libx264 and ffprobe. The review step also works from a previously
 generated report. Keep real recordings and project profiles outside this repository.
 Start with the [skill](skills/engineering/massive-bug-miner/SKILL.md) or its
 [worked example](skills/engineering/massive-bug-miner/references/report-example.md).
@@ -217,7 +228,9 @@ reads only the files you pass it and sends nothing.
 | Step | Reads | Sends, and to whom | Writes |
 | --- | --- | --- | --- |
 | Trial and investigation | The scoped brief, authorized product screens, recordings and relevant technical evidence | Browser actions go to the product. The host agent processes the evidence you provide with your chosen model | Local ledgers, timelines, videos and screenshots |
-| Prompt checks, evaluation and report generation | Local briefs, test data, reviewed recordings, investigation and issue responses | Nothing from the helper scripts | Local HTML with embedded video, Markdown drafts and evaluation data |
+| `film.py` | The page you name, through `playwright-cli` and a fresh browser profile | Browser actions go to the product | A video, one picture and one line for each action, typed text included, in the folder you name |
+| Prompt checks, evaluation and report generation | Local briefs, test data, reviewed recordings, investigation and issue responses | Nothing from the helper scripts | Local HTML with embedded video or pictures, the list of issues offered for approval, Markdown drafts and evaluation data |
+| Asking for the approval | The phone report | With the Musagetes inbox connected, the agent sends the report there. Otherwise nothing leaves the conversation | Nothing |
 | Issue filing | Approved drafts and tracker metadata | The agent queries the chosen tracker and sends approved issue text or comments | Tracker entries, local read-back and an updated report |
 
 ### questionnaire-review
