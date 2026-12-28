@@ -68,6 +68,8 @@ GATEWAY_KEY_ENV = "AGENT_EVAL_GATEWAY_KEY"
 INSTRUCTIONS_FILE = "AGENTS.md"
 # Files laid over every snapshot at their relative paths (config overlay_dir); None keeps snapshots as archived.
 OVERLAY_DIR: Path | None = None
+# Repository paths left out of every snapshot (config snapshot_exclude): the eval's own cases and results.
+SNAPSHOT_EXCLUDE: tuple = ()
 # The sandbox that confines candidates, by platform; config isolation.sandbox overrides.
 PLATFORM_SANDBOX = {"darwin": "sandbox-exec", "linux": "bwrap"}
 # User data, mounts, shared temp trees and (on Linux) local service sockets such as Docker's,
@@ -330,7 +332,7 @@ def configure(path, host=None):
     """Load the eval config for this machine; relative paths resolve against the config file's directory."""
     global CFG, REPO, CASES, RESULTS, SCRATCH_ROOT, CLAUDE_BIN, CODEX_BIN, GATEWAY_URL, \
         GATEWAY_TOKEN_COMMAND, GATEWAY_KEY_ENV, INSTRUCTIONS_FILE, SANDBOX, DENY_ROOTS, FORBIDDEN_ENV_PREFIXES, \
-        ALLOW_READ, TEST_PYTHON, OVERLAY_DIR, HOST, T, TEXT_DIGEST
+        ALLOW_READ, TEST_PYTHON, OVERLAY_DIR, SNAPSHOT_EXCLUDE, HOST, T, TEXT_DIGEST
     path = Path(path).expanduser().resolve()
     CFG, HOST = host_config(json.loads(path.read_text(encoding="utf-8")), host)
     base = path.parent
@@ -351,6 +353,7 @@ def configure(path, host=None):
     GATEWAY_KEY_ENV = gateway.get("key_env", GATEWAY_KEY_ENV)
     INSTRUCTIONS_FILE = CFG.get("instructions_file", INSTRUCTIONS_FILE)
     OVERLAY_DIR = rel(CFG["overlay_dir"]) if CFG.get("overlay_dir") else None
+    SNAPSHOT_EXCLUDE = tuple(CFG.get("snapshot_exclude") or ())
     iso = CFG.get("isolation") or {}
     SANDBOX = iso.get("sandbox") or PLATFORM_SANDBOX.get(sys.platform, "")
     if SANDBOX not in DEFAULT_DENY_ROOTS:
@@ -564,13 +567,15 @@ def prepare_snapshot(case, root):
     """Extract the case SHA into `root/wt` as a one-commit repository with no later history.
 
     Overlay files go in before that commit, so an implementer's diff never contains them.
+    SNAPSHOT_EXCLUDE paths are left out; a path the snapshot does not have yet is no error.
     """
     wt = root / "wt"
     if root.exists():
         shutil.rmtree(root)
     for sub in ("wt", "home", "tmp"):
         (root / sub).mkdir(parents=True)
-    archive = subprocess.Popen(["git", "-C", str(REPO), "archive", case["snapshot"]], stdout=subprocess.PIPE)
+    archive = subprocess.Popen(["git", "-C", str(REPO), "archive", case["snapshot"], "--", ".",
+                                *(f":(exclude,literal){p}" for p in SNAPSHOT_EXCLUDE)], stdout=subprocess.PIPE)
     subprocess.run(["tar", "-x", "-C", str(wt)], stdin=archive.stdout, check=True)
     if archive.wait() != 0:
         raise EvalError(f"git archive {case['snapshot']} failed")
@@ -1223,7 +1228,8 @@ def execute_run(run, batch, common, cases, arms, prices, key, timeout):
         env = codex_env(root, root / "codex-home", key)
         argv = codex_argv(cand["model"], effort, root, root / "wt")
     base = {"run_id": run["run_id"], "batch": batch, "source_run": run.get("source_run"), "case": case["id"], "snapshot": case["snapshot"],
-            "case_digest": run.get("case_digest"), "overlay": overlay_files(), "candidate": cand["id"], "model": cand["model"],
+            "case_digest": run.get("case_digest"), "overlay": overlay_files(),
+            "snapshot_exclude": list(SNAPSHOT_EXCLUDE), "candidate": cand["id"], "model": cand["model"],
             "runtime": cand["runtime"], "client": cand["client"], "effort": effort, "mode": mode, "timeout_s": timeout,
             "started_at": now()}
     failures = isolation_check(root, markers, prompt, env, cand["runtime"], cand["client"],
@@ -1801,7 +1807,7 @@ def execute_impl_run(run, batch, common, cases, impl, prices, key, timeout, plan
     out.mkdir(parents=True)
     base = {"run_id": run["run_id"], "batch": batch, "kind": "implement", "case": case["id"],
             "snapshot": case["snapshot"], "case_digest": run.get("case_digest"), "overlay": overlay_files(),
-            "candidate": cand["id"], "model": cand["model"], "runtime": cand["runtime"],
+            "snapshot_exclude": list(SNAPSHOT_EXCLUDE), "candidate": cand["id"], "model": cand["model"], "runtime": cand["runtime"],
             "client": cand["client"], "effort": effort, "mode": mode, "rep": run["rep"], "timeout_s": timeout,
             "started_at": now()}
     # The leak check reads the task alone. A shared plan comes from a planner run that passed its

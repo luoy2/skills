@@ -57,7 +57,12 @@ Why: a candidate that can read the owner's memory, a later commit or another run
 output is not measuring the model.
 
 - Snapshot: `git archive <sha>` into a fresh one-commit repository, so history after
-  the snapshot is invisible. Placed attachments are added untracked.
+  the snapshot is invisible. Placed attachments are added untracked. When the eval's
+  cases, calibration answers or reports are committed in the evaluated repository, list
+  their directories in `snapshot_exclude`: a snapshot taken after them holds the shared
+  leak markers (every run is refused) and other cases' Traps. Do not edit the markers
+  instead; that changes every case's digest and voids its calibration. Each run records
+  the list.
 - Codex candidates run in a sandbox that denies reading and writing under the
   configured `isolation.deny_roots` except the run directory. `isolation.sandbox`
   picks it, by default from the platform:
