@@ -37,7 +37,7 @@ The check wants all seven fields, no product words in the core prompt, at least 
 
 ## 3. Freeze scope and private baseline
 
-- **Scope of the round.** Before the test, save `operator-scope.json` in [this format](acceptance-report.md). Each goal has a stable ID, action, visible result and source of evidence. Include open tasks from the last round. If one action must be checked in several environments, make one entry for each. After an interruption, keep the IDs.
+- **Scope of the round.** Before the test, freeze the [run identity, evidence modes and operator labels](verified-delivery.md) and save `operator-scope.json` in [this format](acceptance-report.md). Each goal has a stable ID, action, visible result and source of evidence. Include open tasks from the last round. If one action must be checked in several environments, make one entry for each. After an interruption, keep the IDs.
 - **Baseline for the method.** Merge what people found by hand and earlier independent observations into `private/baseline.json`. Remove duplicates by step, visible symptom and effect; keep source and conditions. Separate tested problems from suggestions and guesses. The operator never gets the baseline.
 - **Run record.** Write down the deployed version, time and time zone, role, browser, permissions and how to undo. One folder of raw material per round and person. Restrict access. Avoid recording keys, sign-ins and personal data.
 
@@ -71,9 +71,11 @@ MBM_TERMS_FILE=terms.json "$S/scripts/run_operator_evaluation.sh" private/baseli
 - For a miss, first check whether the task got there, under the same conditions, with complete evidence. Put a way of observing that carries over into the general test, go back to step 2, and repeat in a new session. Do not put the known answer into the brief. If a symptom is gone in a new version, say so; there is no number to reach.
 - Compare every entry of the frozen scope with what was really done and seen. Tasks without friction keep a reviewed `clean_checks` entry. Any gap is tested further: do not rename or remove it, and do not let a rehearsal stand in for the real site. If permission or access truly blocks it, tell the user separately and keep the last complete report.
 
-## 7. Deliver the trial table
+## 7. Publish the verified table
 
-Give the complete copy of the observations and the reviewed `operator-table.json` to the strict renderer, as in [recording and delivery](acceptance-report.md). Make a private preview first; keep sources, key frames, original films and screenshots. Check that everything is redacted. Play every row and check action, result, position, filters, full recording, a narrow window and playback offline. Replace the official file only when every scenario is done and the evidence holds. One finding per row; no list of passes, no open tasks, no diagnosis, no advice. After sealing you may look at the [example](report-example.md).
+Use [verified delivery](verified-delivery.md). Export a release regression as a separate table of observations, with both recordings for each case, the source and the limits of each observation. Never silently fill a missing online observation with a replay or fixture. The original finding-only table stays separate. Share only the verified files for the requested step. A picture-only companion requires a separate request.
+
+Give the complete copy of the observations and the reviewed `operator-table.json` to the strict renderer, as in [recording and delivery](acceptance-report.md). Make a private preview first; keep sources, key frames, original films and screenshots. Check that everything is redacted. Check action, result, position, filters, original film and a narrow window. The publisher opens each clip offline and verifies its keyframe. Replace the official file only when every scenario is done and the evidence holds. One finding per row; no list of passes, no open tasks, no diagnosis, no advice. After sealing you may look at the [example](report-example.md).
 
 ## 8. Investigate, summarise, open tickets
 

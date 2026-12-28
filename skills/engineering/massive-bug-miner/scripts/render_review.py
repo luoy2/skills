@@ -54,7 +54,7 @@ def read_operator(path):
         return json.loads(raw.split(marker, 1)[1].split("</script>", 1)[0])
 
     report, clips = block("reportData"), block("videoData")
-    if "review" in report or not isinstance(clips, dict) or not isinstance(report["rows"], list):
+    if "review" in report or "regression" in report or not isinstance(clips, dict) or not isinstance(report["rows"], list):
         raise ValueError("Start with the original operator report")
     seen, used = set(), set()
     for n, row in enumerate(report["rows"], 1):

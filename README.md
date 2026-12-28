@@ -187,7 +187,17 @@ table plays a silent clip for each finding. A separate investigator checks
 what happened, groups related findings, and prepares Markdown issues with
 sources and acceptance criteria.
 
-A third report is made for a phone. It has no video: for each finding it shows
+For a release regression, two independent operators try every scoped action.
+The coordinator keeps the baseline private until both finish. The regression
+table pairs their observations and labels on-site, replay and fixture evidence.
+The [publisher](skills/engineering/massive-bug-miner/references/verified-delivery.md)
+checks the run, date, environment, build, expected rows and recording identities.
+It decodes the clips, opens the table offline, plays each row and checks its
+keyframe against the reviewed interval. The portable table and its verification
+receipt stay local. Publication needs Node 18+, playwright-core and Chrome
+or Chromium in addition to the video tools.
+
+A separate picture edition for phone readers is available on request. It has no video: for each finding it shows
 one to three pictures from the recording, the tester's words, the effect, the
 cause and the draft issue, in one HTML file below 8 MB. The recording stays on
 your computer, and the report names its file and second. It ends with one
@@ -195,7 +205,7 @@ approval that lists the issues and the tracker. Only what you approve is opened,
 and nothing without a named tracker. The local renderer checks the read-back
 against the drafts you were shown and adds links without rewriting the original
 report. If the [Musagetes](https://github.com/luoy2/musagetes) inbox is connected,
-the agent sends the report there; otherwise it asks in the chat.
+the agent can send an approved copy there with your permission. Otherwise it asks in the chat.
 [See an example](examples/massive-bug-miner/phone-report.html), with an invented product.
 
 The agent answers in your language. Report labels exist in English and Chinese and
@@ -229,8 +239,8 @@ reads only the files you pass it and sends nothing.
 | --- | --- | --- | --- |
 | Trial and investigation | The scoped brief, authorized product screens, recordings and relevant technical evidence | Browser actions go to the product. The host agent processes the evidence you provide with your chosen model | Local ledgers, timelines, videos and screenshots |
 | `film.py` | The page you name, through `playwright-cli` and a fresh browser profile | Browser actions go to the product | A video, one picture and one line for each action, typed text included, in the folder you name |
-| Prompt checks, evaluation and report generation | Local briefs, test data, reviewed recordings, investigation and issue responses | Nothing from the helper scripts | Local HTML with embedded video or pictures, the list of issues offered for approval, Markdown drafts and evaluation data |
-| Asking for the approval | The phone report | With the Musagetes inbox connected, the agent sends the report there. Otherwise nothing leaves the conversation | Nothing |
+| Prompt checks, evaluation and report generation | Local briefs, test data, reviewed recordings, investigation and issue responses | Nothing from the helper scripts | Local HTML with embedded video or pictures, playback receipts, the list of issues offered for approval, Markdown drafts and evaluation data |
+| Asking for the approval | The phone report | With permission, the agent sends a copy to a connected Musagetes inbox. Otherwise nothing leaves the conversation | Nothing |
 | Issue filing | Approved drafts and tracker metadata | The agent queries the chosen tracker and sends approved issue text or comments | Tracker entries, local read-back and an updated report |
 
 ### questionnaire-review
