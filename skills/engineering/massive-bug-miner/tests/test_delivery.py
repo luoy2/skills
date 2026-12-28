@@ -1,4 +1,4 @@
-"""Run the publication contract against two generated, silent, non-product films."""
+"""Run the publication contract against generated, silent, non-product films."""
 
 import json
 import os
@@ -23,7 +23,7 @@ class Delivery(unittest.TestCase):
     def setUpClass(cls):
         cls.folder = tempfile.TemporaryDirectory()
         cls.root = Path(cls.folder.name)
-        for actor, colour in [("A", "green"), ("B", "yellow")]:
+        for actor, colour in [("A", "green"), ("B", "yellow"), ("C", "blue"), ("D", "red")]:
             subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i",
                             f"testsrc2=s=320x180:r=25:d=2,drawbox=color={colour}:w=20:h=20:t=fill",
                             "-c:v", "libx264", str(cls.root / (actor + ".mp4"))], check=True)
@@ -72,6 +72,89 @@ class Delivery(unittest.TestCase):
         with self.assertRaises((ValueError, KeyError, TypeError)):
             delivery.check_run(self.args)
         self.assertEqual(self.args.output.read_text(), "last complete edition")
+
+    def repeat(self):
+        from copy import deepcopy
+        self.sync()
+        scope, next_input, view = deepcopy((self.scope, self.candidate, self.view))
+        for data in scope, next_input, view:
+            data["run"].update(id="third", version="v3")
+        for f, row, name in zip(next_input["films"], view["rows"], ["C.mp4", "D.mp4"]):
+            f.pop("release_change", None)
+            f.update(recording=name, run_id="third", version="v3", session=name,
+                     sha256=delivery.file_hash(self.root / name), started_at="2025-06-18T11:00:00+01:00")
+            row.update(recording=name)
+        next_input["scope_sha256"] = delivery.file_hash(self.write("next.json", scope))
+        self.args.repeat = self.write("repeat.json", dict(
+            previous_scope_sha256=self.candidate["scope_sha256"], scope_sha256=next_input["scope_sha256"],
+            scope="next.json", candidate="next-in.json", view="next-view.json", run_id="third", rows=2))
+        self.args.rows = 4
+        self.write("next-in.json", next_input)
+        self.write("next-view.json", view)
+        return scope, next_input, view
+
+    def test_switch_cannot_be_silently_published(self):
+        self.candidate["films"][0]["release_change"] = {"at": .4, "version": "v3"}
+        self.reject()
+        self.view["rows"][0]["recording"] = "./A.mp4"
+        self.repeat()
+        with self.assertRaisesRegex(ValueError, "straddle"):
+            publish_report.publish(self.args)
+        self.assertEqual(self.args.output.read_text(), "last complete edition")
+
+    def test_switched_case_cannot_be_excluded_from_the_repeat(self):
+        self.candidate["films"][0]["release_change"] = {"at": .01, "version": "v3"}
+        self.repeat()
+        self.scope["cases"].append(dict(self.scope["cases"][0], id="read", goal="Read changes"))
+        sha = delivery.file_hash(self.write("scope.json", self.scope))
+        self.candidate["scope_sha256"] = sha
+        plan = json.loads(self.args.repeat.read_text())
+        self.write("repeat.json", dict(plan, previous_scope_sha256=sha))
+        self.view["rows"] += [dict(row, id="read-"+row["operator"], case="read") for row in self.view["rows"]]
+        self.args.rows = 6
+        self.sync()
+        with self.assertRaisesRegex(ValueError, "affected step"):
+            publish_report.publish(self.args)
+
+    def test_return_cannot_change_assignment_or_reuse_a_session(self):
+        scope, data, view = self.repeat()
+        plan = json.loads(self.args.repeat.read_text())
+        for edit in [dict(previous_scope_sha256="old"), dict(scope_sha256="old"), dict(run_id="second")]:
+            with patch.dict(plan, edit), self.assertRaises(ValueError):
+                self.write("repeat.json", plan)
+                publish_report.publish(self.args)
+        for edit in [dict(operators=["A", "C"]),
+                     dict(cases=[dict(scope["cases"][0], goal="Different task")])]:
+            with patch.dict(scope, edit), self.assertRaises(ValueError):
+                sha = delivery.file_hash(self.write("next.json", scope))
+                self.write("repeat.json", dict(plan, scope_sha256=sha))
+                self.write("next-in.json", dict(data, scope_sha256=sha))
+                publish_report.publish(self.args)
+        self.write("repeat.json", plan)
+        self.write("next.json", scope)
+        for edit in [dict(session="A"), dict(started_at="2025-06-18T09:20:00+01:00"),
+                     dict(version="v2"), dict(run_id="second"), dict(operator="B")]:
+            with patch.dict(data["films"][0], edit), self.assertRaises(ValueError):
+                self.write("next-in.json", data)
+                publish_report.publish(self.args)
+        self.write("next-in.json", data)
+        self.write("next-view.json", dict(view, rows=view["rows"][:1]))
+        with self.assertRaises(ValueError):
+            publish_report.publish(self.args)
+        self.assertEqual(self.args.output.read_text(), "last complete edition")
+
+    @unittest.skipUnless(os.getenv("MINER_BROWSER"), "Set MINER_BROWSER for real offline playback")
+    def test_publish_paired_return_with_mode_and_version_for_each_row(self):
+        self.candidate["films"][0]["release_change"] = {"at": .06, "version": "v3"}
+        self.repeat()
+        receipt = publish_report.publish(self.args)
+        self.assertEqual(receipt["repeat"]["id"], "third")
+        self.assertEqual([x["version"] for x in receipt["rows"]], ["v3", "v2", "v3", "v3"])
+        self.assertEqual([x["run_id"] for x in receipt["rows"]], ["second"] * 2 + ["third"] * 2)
+        self.assertEqual(len({x["key"] for x in receipt["rows"]}), 4)
+        self.assertEqual(len({x["clip_sha256"] for x in receipt["rows"]}), 4)
+        self.assertIn("After switch", self.args.output.read_text())
+
 
     def test_wrong_identity_count_or_scope(self):
         for field, wrong in [("date", "2025-06-19"), ("date", "yesterday"),

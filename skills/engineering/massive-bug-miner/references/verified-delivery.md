@@ -94,3 +94,22 @@ For a filing read-back add `--receipts` and, if applicable, `--offer` to the inv
 The publisher validates the input identity, hashes, sources, scope, actors, row count and mappings, then encodes and fully decodes each unique clip. It opens the staged HTML **without its media directory or a network**, clicks every row, checks the bytes that reached the player, visible frames, duration and keyframe, and checks a phone viewport. The sidecar records the HTML hash, row keys, sources, offsets and clip hashes. Retain it privately. Its validity ends if the HTML changes. A failed check must not be bypassed by sending the staged file, an older run or a picture page.
 
 Open the exact published file and check the heading, filters and visual legibility against the task. Send the verified light table as the main link. Full films and screenshots stay in private storage. Only add a picture edition if requested. Never send a report outside the authorised destination.
+
+## If a release changes during a visit
+
+Keep the frozen assignment and the first handovers. Save the release served at each navigation with its recording time. Give both operators fresh windows on the replacement version and the same neutral instructions for every affected case. Freeze this return visit before they begin. Link the two scope hashes in the private record. The second run needs its own ID, the same date, environment and operators, and an unchanged subset of the first cases.
+
+If a film spans a switch, its version is the one at the start. Add a field such as `"release_change":{"at":42.7,"version":"v3"}` to that film's entry in the coordinator copy. Keep clips on one side of the transition. Confirm the new version from the page actually served. If the switch cannot be placed, or the build changes again, use separate stable recordings.
+
+For one table, use the original regression command with the **combined** count in `--rows` and add `--repeat return/visit.json`. This example describes two extra rows. The three paths are relative to the folder containing the JSON. Use the two exact digests recorded at freezing.
+
+```json
+{
+  "run_id":"drafts-r2-return", "rows":2,
+  "previous_scope_sha256":"SHA256_OF_ORIGINAL_SCOPE",
+  "scope_sha256":"SHA256_OF_RETURN_SCOPE",
+  "scope":"scope.json", "candidate":"candidate.json", "view":"regression.json"
+}
+```
+
+Both sets are checked independently. Each affected task retains both original observations and both new observations. The table identifies original footage after a switch separately. The receipt preserves the run and version of every row. Use the main title and explanation to cover the entire visit.
