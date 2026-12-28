@@ -57,34 +57,66 @@ def _sources(a, b):
         raise ValueError("A repeat must start after the original recordings started")
 
 
-def join(args):
-    first, second, repeated = _new_visit(args)
-    pinned = {f: delivery.file_hash(f) for a in (first, second) for f in (a.scope, a.candidate, a.view)}
-    a, b = read(first.candidate), read(second.candidate)
-    left, lc = delivery.check_run(first, continuing=True)
-    right, rc = delivery.check_run(second)
-    _sources(a["films"], b["films"])
-    if left["lang"] != right["lang"]:
-        raise ValueError("Both tables need the same language")
-    # A switch is a timestamp in an original recording, never a new name for that recording.
-    root = (first.evidence_root or first.candidate.parent).resolve()
+def _transitions(args, films, expected=None):
+    """Map observed deployment boundaries to the original media, even for path aliases."""
+    root = (args.evidence_root or args.candidate.parent).resolve()
 
     def film_path(item):
         return table.resolve_asset(item["recording"], root, table.FORMATS)
 
     changes = {}
-    for film in a["films"]:
-        if "release_change" in film:
-            change = film["release_change"]
-            at = change["at"]
-            if (film["mode"] != "online" or change["version"] != right["run"]["version"]
-                    or type(at) not in (int, float) or not math.isfinite(at) or at <= 0):
-                raise ValueError("Expected the recorded transition to the return release")
-            changes[film_path(film)] = at
-    recordings = {r["id"]: film_path(r) for r in read(first.view)["rows"]}
+    for film in films:
+        if "release_changes" not in film:
+            continue
+        events = film["release_changes"]
+        if not isinstance(events, list) or not events or film["mode"] != "online":
+            raise ValueError("Record the observed release boundaries of an online film")
+        timeline = []
+        previous, active = 0, film["version"]
+        for change in events:
+            at, version = change["at"], text(change["version"], "replacement version")
+            if (version == active or version != change["version"]
+                    or (expected is not None and version != expected)
+                    or type(at) not in (int, float) or not math.isfinite(at) or at <= previous):
+                raise ValueError("Expected successive times for the replacement releases")
+            timeline.append((at, version))
+            previous, active = at, version
+        changes[film_path(film)] = timeline
+    return {r["id"]: changes.get(film_path(r), []) for r in read(args.view)["rows"]}
+
+
+def _clip_version(row, original, events):
+    version = original
+    for at, replacement in events:
+        if at >= row["length"] or row["start"] < at < row["end"]:
+            raise ValueError("A clip cannot straddle a release change")
+        if row["start"] >= at:
+            version = replacement
+    return version
+
+
+def join(args):
+    first, second, repeated = _new_visit(args)
+    pinned = {f: delivery.file_hash(f) for a in (first, second) for f in (a.scope, a.candidate, a.view)}
+    a, b = read(first.candidate), read(second.candidate)
+    left, lc = delivery.check_run(first, continuing=True)
+    right, rc = delivery.check_run(second, continuing=True)
+    _sources(a["films"], b["films"])
+    if left["lang"] != right["lang"]:
+        raise ValueError("Both tables need the same language")
+    changes = _transitions(first, a["films"], right["run"]["version"])
+    later = _transitions(second, b["films"])
+    versions = [left["run"]["version"], right["run"]["version"]]
+    for events in later.values():
+        for _, version in events:
+            if version not in versions:
+                versions.append(version)
+    tags = {version: f"V{i}" for i, version in enumerate(versions, 1)}
     words = labels(left["lang"])
     sources, cuts, rows, subjects = {}, {}, [], []
-    for stage, report, videos in [("initial_visit", left, lc), ("return_visit", right, rc)]:
+    required, observed = set(), {}
+    for stage, report, videos, events in [("initial_visit", left, lc, changes),
+                                          ("return_visit", right, rc, later)]:
         for key, video in videos.items():
             cuts[stage + "-" + key] = video
         for row in report["rows"]:
@@ -92,28 +124,27 @@ def join(args):
             if case not in subjects:
                 subjects.append(case)
             label = stage
-            version = report["run"]["version"]
-            if stage == "initial_visit":
-                at = changes.get(recordings[row["key"]])
-                if at is not None:
-                    if at >= row["length"] or row["start"] < at < row["end"]:
-                        raise ValueError("A clip cannot straddle a release change")
-                    if row["start"] >= at:
-                        if case not in repeated:
-                            raise ValueError("Both operators must repeat the affected step")
-                        label, version = "after_switch", right["run"]["version"]
-            kind = label + "-" + row["kind"]
-            source = words["online"] if row["mode"] == "online" else report["sources"][row["kind"]]
+            version = _clip_version(row, report["run"]["version"], events[row["key"]])
+            if version != report["run"]["version"]:
+                if case not in repeated:
+                    raise ValueError("Both operators must repeat the affected step")
+                label = "after_switch" if stage == "initial_visit" else "return_switch"
+                required.add((case, version))
+            if stage == "return_visit":
+                observed.setdefault((case, version), set()).add(row["operator"])
+            kind = label + "-" + tags[version] + "-" + row["kind"]
+            source = tags[version] if row["mode"] == "online" else report["sources"][row["kind"]]
             sources[kind] = words[label] + words["apart"] + source
             rows.append(dict(row, key=stage + "-" + row["key"], kind=kind, clip=stage + "-" + row["clip"],
                              run_id=report["run"]["id"], version=version))
+    if any(len(observed.get(key, ())) != 2 for key in required):
+        raise ValueError("A switch needs both return observations on that release")
     rank = {case: n for n, case in enumerate(subjects)}
     rows.sort(key=lambda r: rank[r["cases"][0]])
     for n, row in enumerate(rows, 1):
         row["num"] = n
-    left["details"][1][0] = words["initial_visit"]
-    left["details"][2:2] = [[words["return_visit"], right["run"]["version"]],
-                             [words["return_id"], right["run"]["id"]]]
+    left["details"][1:2] = [[words["return_id"], right["run"]["id"]],
+                           *[[tag, version] for version, tag in tags.items()]]
     left.update(rows=rows, sources=sources, repeat=right["run"])
     if any(delivery.file_hash(f) != h for f, h in pinned.items()):
         raise ValueError("Return inputs changed during publication")

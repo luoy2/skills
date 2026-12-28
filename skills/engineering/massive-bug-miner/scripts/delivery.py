@@ -166,7 +166,7 @@ def check_run(args, *, continuing=False):
     scope = table.read(args.scope)
     candidate = table.read(args.candidate)
     view = table.read(args.view)
-    if not continuing and any("release_change" in f for f in candidate["films"]):
+    if not continuing and any("release_changes" in f for f in candidate["films"]):
         raise ValueError("A release change needs a separately verified paired return visit")
     report, intervals = evidence(args, scope, candidate, view)
     clips = table.pack(intervals, args.crop_top)

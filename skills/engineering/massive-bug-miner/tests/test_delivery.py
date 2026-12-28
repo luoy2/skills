@@ -80,7 +80,7 @@ class Delivery(unittest.TestCase):
         for data in scope, next_input, view:
             data["run"].update(id="third", version="v3")
         for f, row, name in zip(next_input["films"], view["rows"], ["C.mp4", "D.mp4"]):
-            f.pop("release_change", None)
+            f.pop("release_changes", None)
             f.update(recording=name, run_id="third", version="v3", session=name,
                      sha256=delivery.file_hash(self.root / name), started_at="2025-06-18T11:00:00+01:00")
             row.update(recording=name)
@@ -94,7 +94,7 @@ class Delivery(unittest.TestCase):
         return scope, next_input, view
 
     def test_switch_cannot_be_silently_published(self):
-        self.candidate["films"][0]["release_change"] = {"at": .4, "version": "v3"}
+        self.candidate["films"][0]["release_changes"] = [{"at": .4, "version": "v3"}]
         self.reject()
         self.view["rows"][0]["recording"] = "./A.mp4"
         self.repeat()
@@ -103,7 +103,7 @@ class Delivery(unittest.TestCase):
         self.assertEqual(self.args.output.read_text(), "last complete edition")
 
     def test_switched_case_cannot_be_excluded_from_the_repeat(self):
-        self.candidate["films"][0]["release_change"] = {"at": .01, "version": "v3"}
+        self.candidate["films"][0]["release_changes"] = [{"at": .01, "version": "v3"}]
         self.repeat()
         self.scope["cases"].append(dict(self.scope["cases"][0], id="read", goal="Read changes"))
         sha = delivery.file_hash(self.write("scope.json", self.scope))
@@ -115,6 +115,30 @@ class Delivery(unittest.TestCase):
         self.sync()
         with self.assertRaisesRegex(ValueError, "affected step"):
             publish_report.publish(self.args)
+
+    def test_change_during_return_requires_both_people_on_that_release(self):
+        _, data, _ = self.repeat()
+        data["films"][0]["release_changes"] = [{"at": .05, "version": "v4"}]
+        self.write("next-in.json", data)
+        with self.assertRaisesRegex(ValueError, "both return observations"):
+            publish_report.publish(self.args)
+        data["films"][1]["release_changes"] = [{"at": .07, "version": "v4"}]
+        self.write("next-in.json", data)
+        report, _ = publish_report.join(self.args)
+        self.assertEqual([x["version"] for x in report["rows"]], ["v2", "v2", "v4", "v4"])
+
+    def test_multiple_observed_boundaries_are_ordered_and_labeled(self):
+        _, data, _ = self.repeat()
+        for f in data["films"]:
+            f["release_changes"] = [{"at": .03, "version": "v4"}, {"at": .08, "version": "v5"}]
+        self.write("next-in.json", data)
+        report, _ = publish_report.join(self.args)
+        self.assertEqual([x["version"] for x in report["rows"]], ["v2", "v2", "v5", "v5"])
+        for film in data["films"]:
+            film["release_changes"].reverse()
+        self.write("next-in.json", data)
+        with self.assertRaisesRegex(ValueError, "successive times"):
+            publish_report.join(self.args)
 
     def test_return_cannot_change_assignment_or_reuse_a_session(self):
         scope, data, view = self.repeat()
@@ -145,7 +169,7 @@ class Delivery(unittest.TestCase):
 
     @unittest.skipUnless(os.getenv("MINER_BROWSER"), "Set MINER_BROWSER for real offline playback")
     def test_publish_paired_return_with_mode_and_version_for_each_row(self):
-        self.candidate["films"][0]["release_change"] = {"at": .06, "version": "v3"}
+        self.candidate["films"][0]["release_changes"] = [{"at": .06, "version": "v3"}]
         self.repeat()
         receipt = publish_report.publish(self.args)
         self.assertEqual(receipt["repeat"]["id"], "third")
