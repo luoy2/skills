@@ -44,14 +44,14 @@ h1{text-wrap:balance;font-size:26px;line-height:1.35;font-weight:660;letter-spac
 dl{display:grid;grid-template-columns:max-content 1fr;gap:9px 20px}
 dt{font-weight:560}dd{color:var(--dim);overflow-wrap:anywhere}
 .sheet{background:var(--paper);border:1px solid var(--rule);border-radius:11px;box-shadow:0 1px 3px #1b315305}
-.filters{position:sticky;top:0;z-index:5;background:var(--paper);border-radius:11px 11px 0 0;min-height:62px;justify-content:space-between;padding:0 20px;gap:10px 22px;border-bottom:1px solid var(--rule);flex-wrap:wrap}
+.filters{position:sticky;top:0;z-index:5;background:var(--paper);border-radius:11px 11px 0 0;min-height:62px;justify-content:space-between;padding:0 20px;gap:0 22px;border-bottom:1px solid var(--rule);flex-wrap:wrap}
 .stats{max-width:100%;overflow-x:auto;align-self:stretch;gap:25px;min-height:53px}
-.tab{position:relative;gap:7px;font-size:14px;height:100%;color:var(--dim);font-weight:520}
+.tab{flex:none;position:relative;gap:7px;font-size:14px;height:100%;color:var(--dim);font-weight:520}
 .tab[aria-pressed=true]{color:var(--blue);font-weight:630}
 .tab[aria-pressed=true]:after{content:"";height:2px;border-radius:8px;background:var(--blue);position:absolute;bottom:-1px;left:0;right:0}
-.tab b{padding:0 6px;border-radius:5px;font-size:12px;line-height:20px;background:var(--subtle);color:var(--soft);font-weight:550}
+.tab b{min-width:2.3em;padding:0 6px;border-radius:5px;font-size:12px;line-height:20px;background:var(--subtle);color:var(--soft);font-weight:550}
 .tab[aria-pressed=true] b{color:var(--blue);background:var(--wash)}
-.tools{gap:10px}
+.tools{gap:10px;margin-block:10px}
 .find,.select{position:relative;display:flex;align-items:center}
 .find svg,.select svg{pointer-events:none;position:absolute;color:var(--soft)}
 .find svg{left:10px}.select svg{right:10px;width:14px}
@@ -167,7 +167,7 @@ body:has(.screen.wide){overflow:hidden}
   .tools.multi{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   .tools.multi .find,.tools.multi.one .select{grid-column:1/-1}
   .tools.multi .select select{width:100%;max-width:none}
-  .kind .who{display:inline;margin-left:9px}
+  .kind .who{display:inline;margin-left:9px}.kind .status{display:inline-flex;vertical-align:middle}
   .sheet{border-radius:0;border-inline:0}.filters{border-radius:0}.stats{min-height:43px;gap:18px}
   .tools{width:100%;margin:10px 0}.find,.find input[type=search]{width:100%}.select{flex:none}.select select{width:auto;max-width:138px}
   #scope{margin:10px 12px}dl{grid-template-columns:1fr;gap:4px}dd{margin-bottom:6px}

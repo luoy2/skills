@@ -76,6 +76,9 @@ async function check() {
     }
     await page.keyboard.press('Escape');
     await page.setViewportSize({width: 390, height: 844});
+    const tabs = page.locator('#statuses button');
+    assert(await tabs.evaluateAll(list => list.every(t => t.scrollWidth <= t.clientWidth + 1)),
+      'Source labels overlap on a phone');
     if (rows.length) await play(0);
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
       'Table overflows a phone viewport');

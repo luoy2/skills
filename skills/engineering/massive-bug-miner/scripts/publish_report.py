@@ -84,6 +84,8 @@ def publish(args):
                    "rows": plan, "clips": len(clips), "browser": result["browser"]}
         if "repeat" in report:
             receipt["repeat"] = report["repeat"]
+        if "repeats" in report:
+            receipt["repeats"] = report["repeats"]
         # A mismatched sidecar never authenticates an older edition.
         save(json.dumps(receipt, ensure_ascii=False, indent=2) + "\n", receipt_for(target))
         os.replace(staged, target)
@@ -100,7 +102,8 @@ def main():
     for name in ("scope", "candidate", "view", "output", "evidence-root",
                  "operator", "review", "receipts", "offer"):
         ap.add_argument("--" + name, type=Path, required=name == "output")
-    ap.add_argument("--repeat", type=Path, help="A frozen paired return visit on a newer release")
+    ap.add_argument("--repeat", type=Path, action="append",
+                    help="A paired return visit. Repeat in chronological order for later visits.")
     ap.add_argument("--crop-top", type=int, default=0)
     ap.add_argument("--browser", help="Chrome or Chromium executable path. Default: system Chrome")
     ap.set_defaults(title=None, brief=None, lang=None)
