@@ -11,6 +11,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+from continuation import join
 from delivery import check_run, file_hash, identity
 from render_operator_report import read, save, write_report
 from render_review import assemble, digest, read_filing, read_operator
@@ -41,7 +42,8 @@ def playback_plan(report, clips):
                         "-i", "pipe:0", "-map", "0:v:0", "-an", "-f", "null", "-"],
                        input=movie, check=True)
         hashes[key] = digest(movie)
-    return [{"key": row["key"], "mode": row["mode"], "operator": row["operator"],
+    return [{**{k: row[k] for k in ("run_id", "version") if k in row},
+             "key": row["key"], "mode": row["mode"], "operator": row["operator"],
              "cases": row["cases"], "clip_sha256": hashes[row["clip"]],
              "duration": row["end"] - row["start"], "focus": row["focus"] - row["start"]}
             for row in report["rows"]]
@@ -52,6 +54,8 @@ def publish(args):
         raise ValueError("Use a regular HTML output path")
     if args.rows < 0 or args.crop_top < 0 or args.crop_top % 2:
         raise ValueError("Invalid row count or header crop")
+    if getattr(args, "repeat", None) and args.kind != "regression":
+        raise ValueError("Only paired regressions can include a repeat")
     if args.kind == "investigation":
         if not args.operator or not args.review:
             raise ValueError("Supply --operator and --review")
@@ -59,7 +63,7 @@ def publish(args):
     else:
         if not all([args.scope, args.candidate, args.view]):
             raise ValueError("Supply --scope, --candidate and --view")
-        report, clips = check_run(args)
+        report, clips = join(args) if getattr(args, "repeat", None) else check_run(args)
     target = args.output.resolve()
     if len(report["rows"]) != args.rows:
         raise ValueError("Unexpected row count")
@@ -78,6 +82,8 @@ def publish(args):
             raise ValueError("Browser did not play the exact staged table")
         receipt = {"kind": args.kind, "run": report["run"], "sha256": sha,
                    "rows": plan, "clips": len(clips), "browser": result["browser"]}
+        if "repeat" in report:
+            receipt["repeat"] = report["repeat"]
         # A mismatched sidecar never authenticates an older edition.
         save(json.dumps(receipt, ensure_ascii=False, indent=2) + "\n", receipt_for(target))
         os.replace(staged, target)
@@ -94,6 +100,7 @@ def main():
     for name in ("scope", "candidate", "view", "output", "evidence-root",
                  "operator", "review", "receipts", "offer"):
         ap.add_argument("--" + name, type=Path, required=name == "output")
+    ap.add_argument("--repeat", type=Path, help="A frozen paired return visit on a newer release")
     ap.add_argument("--crop-top", type=int, default=0)
     ap.add_argument("--browser", help="Chrome or Chromium executable path. Default: system Chrome")
     ap.set_defaults(title=None, brief=None, lang=None)
