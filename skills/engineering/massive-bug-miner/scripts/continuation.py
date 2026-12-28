@@ -1,4 +1,4 @@
-"""Pair a same-day return visit with the original evidence after a release change."""
+"""Bind same-day paired returns to the original evidence."""
 
 from __future__ import annotations
 
@@ -24,24 +24,24 @@ def _new_visit(args):
     n = plan["rows"]
     if args.kind != "regression" or type(n) is not int or not 0 < n < args.rows:
         raise ValueError("Give the total row count and the separate paired return count")
-    first, second = copy(args), copy(args)
-    first.rows, second.rows = args.rows - n, n
+    second = copy(args)
+    second.rows = n
     second.run_id = text(plan["run_id"], "repeat run")
     root = args.repeat.resolve().parent
     for field in ("scope", "candidate", "view"):
         setattr(second, field, _child(root, plan[field]))
     second.evidence_root = None
-    old, new = read(first.scope), read(second.scope)
-    if (second.run_id == first.run_id or new["run"]["version"] == old["run"]["version"]
-            or plan.get("previous_scope_sha256") != delivery.file_hash(first.scope)
+    old, new = read(args.scope), read(second.scope)
+    if (second.run_id == args.run_id
+            or plan.get("previous_scope_sha256") != delivery.file_hash(args.scope)
             or plan.get("scope_sha256") != delivery.file_hash(second.scope)
             or new["operators"] != old["operators"]):
-        raise ValueError("Bind the new release to the original scope and the same operators")
+        raise ValueError("Bind the return to the original scope and the same operators")
     base = {c["id"]: c for c in old["cases"]}
     repeated = {c["id"] for c in new["cases"]}
     if not repeated or any(c != base.get(c["id"]) for c in new["cases"]):
         raise ValueError("Repeat the same cases in the same environment and mode")
-    return first, second, repeated
+    return second, repeated
 
 
 def _sources(a, b):
@@ -95,57 +95,103 @@ def _clip_version(row, original, events):
     return version
 
 
+def _visits(args, plans):
+    """Every return binds to the same original assignment, with its own count."""
+    first = copy(args)
+    visits, repeated, ids = [first], set(), {args.run_id}
+    for path in plans:
+        request = copy(args)
+        request.repeat = path
+        visit, subset = _new_visit(request)
+        if visit.run_id in ids:
+            raise ValueError("Give each return its own run ID")
+        first.rows -= visit.rows
+        if first.rows <= 0:
+            raise ValueError("Expected rows from the first visit and each return")
+        ids.add(visit.run_id)
+        repeated.update(subset)
+        visits.append(visit)
+    return visits, repeated
+
+
 def join(args):
-    first, second, repeated = _new_visit(args)
-    pinned = {f: delivery.file_hash(f) for a in (first, second) for f in (a.scope, a.candidate, a.view)}
-    a, b = read(first.candidate), read(second.candidate)
-    left, lc = delivery.check_run(first, continuing=True)
-    right, rc = delivery.check_run(second, continuing=True)
-    _sources(a["films"], b["films"])
-    if left["lang"] != right["lang"]:
-        raise ValueError("Both tables need the same language")
-    changes = _transitions(first, a["films"], right["run"]["version"])
-    later = _transitions(second, b["films"])
-    versions = [left["run"]["version"], right["run"]["version"]]
-    for events in later.values():
-        for _, version in events:
-            if version not in versions:
-                versions.append(version)
-    tags = {version: f"V{i}" for i, version in enumerate(versions, 1)}
-    words = labels(left["lang"])
-    sources, cuts, rows, subjects = {}, {}, [], []
-    required, observed = set(), {}
-    for stage, report, videos, events in [("initial_visit", left, lc, changes),
-                                          ("return_visit", right, rc, later)]:
+    plans = args.repeat if isinstance(args.repeat, list) else [args.repeat]
+    if not plans:
+        raise ValueError("Expected a paired return visit")
+    pinned = {p: delivery.file_hash(p) for p in plans}
+    visits, repeated = _visits(args, plans)
+    for visit in visits:
+        for path in visit.scope, visit.candidate, visit.view:
+            pinned[path] = delivery.file_hash(path)
+    expected = read(visits[1].scope)["run"]["version"]
+    all_films, returns, subjects = [], [], []
+    required, paired = set(), set()
+    sources, order, cuts, rows, tags = {}, {}, {}, [], {}
+
+    def tag(version):
+        return tags.setdefault(version, f"V{len(tags) + 1}")
+
+    for index, visit in enumerate(visits):
+        films = read(visit.candidate)["films"]
+        if index:
+            _sources(all_films, films)
+        all_films.extend(films)
+        data, videos = delivery.check_run(visit, continuing=True)
+        if not index:
+            left = data
+            words = labels(data["lang"])
+        elif left["lang"] != data["lang"]:
+            raise ValueError("All tables need the same language")
+        else:
+            returns.append(data["run"])
+        events = _transitions(visit, films, None if index else expected)
+        base = data["run"]["version"]
+        tag(base)
+        for timeline in events.values():
+            for _, version in timeline:
+                tag(version)
+
+        stage = "return_visit" if index else "initial_visit"
+        prefix = stage + (str(index) if index > 1 else "") + "-"
+        suffix = f" {index}" if len(visits) > 2 and index else ""
         for key, video in videos.items():
-            cuts[stage + "-" + key] = video
-        for row in report["rows"]:
+            cuts[prefix + key] = video
+        observed = {}
+        for row in data["rows"]:
             case = row["cases"][0]
             if case not in subjects:
                 subjects.append(case)
             label = stage
-            version = _clip_version(row, report["run"]["version"], events[row["key"]])
-            if version != report["run"]["version"]:
+            version = _clip_version(row, base, events[row["key"]])
+            if version != base:
                 if case not in repeated:
                     raise ValueError("Both operators must repeat the affected step")
-                label = "after_switch" if stage == "initial_visit" else "return_switch"
+                label = "return_switch" if index else "after_switch"
                 required.add((case, version))
-            if stage == "return_visit":
+            if index:
                 observed.setdefault((case, version), set()).add(row["operator"])
-            kind = label + "-" + tags[version] + "-" + row["kind"]
-            source = tags[version] if row["mode"] == "online" else report["sources"][row["kind"]]
-            sources[kind] = words[label] + words["apart"] + source
-            rows.append(dict(row, key=stage + "-" + row["key"], kind=kind, clip=stage + "-" + row["clip"],
-                             run_id=report["run"]["id"], version=version))
-    if any(len(observed.get(key, ())) != 2 for key in required):
+            source = tags[version] if row["mode"] == "online" else data["sources"][row["kind"]]
+            kind = prefix + tags[version] + "-" + row["kind"]
+            sources[kind] = words[label] + suffix + words["apart"] + source
+            order[kind] = (index, int(tags[version][1:]))
+            rows.append(dict(row, key=prefix + row["key"], kind=kind, clip=prefix + row["clip"],
+                             run_id=data["run"]["id"], version=version))
+        # Never assemble a pair from lone observations on different visits.
+        paired.update(k for k, operators in observed.items() if len(operators) == 2)
+
+    if not required <= paired:
         raise ValueError("A switch needs both return observations on that release")
     rank = {case: n for n, case in enumerate(subjects)}
     rows.sort(key=lambda r: rank[r["cases"][0]])
     for n, row in enumerate(rows, 1):
         row["num"] = n
-    left["details"][1:2] = [[words["return_id"], right["run"]["id"]],
-                           *[[tag, version] for version, tag in tags.items()]]
-    left.update(rows=rows, sources=sources, repeat=right["run"])
+    about = [[words["return_id"] + (f" {n}" if len(returns) > 1 else ""), r["id"]]
+             for n, r in enumerate(returns, 1)]
+    left["details"][1:2] = about + [[t, v] for v, t in tags.items()]
+    left.update(rows=rows, sources={k: sources[k] for k in sorted(sources, key=order.get)},
+                repeat=returns[0])
+    if len(returns) > 1:
+        left["repeats"] = returns
     if any(delivery.file_hash(f) != h for f, h in pinned.items()):
         raise ValueError("Return inputs changed during publication")
     return left, cuts

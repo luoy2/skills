@@ -23,7 +23,8 @@ class Delivery(unittest.TestCase):
     def setUpClass(cls):
         cls.folder = tempfile.TemporaryDirectory()
         cls.root = Path(cls.folder.name)
-        for actor, colour in [("A", "green"), ("B", "yellow"), ("C", "blue"), ("D", "red")]:
+        for actor, colour in [("A", "green"), ("B", "yellow"), ("C", "blue"), ("D", "red"),
+                              ("E", "orange"), ("F", "purple")]:
             subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i",
                             f"testsrc2=s=320x180:r=25:d=2,drawbox=color={colour}:w=20:h=20:t=fill",
                             "-c:v", "libx264", str(cls.root / (actor + ".mp4"))], check=True)
@@ -92,6 +93,77 @@ class Delivery(unittest.TestCase):
         self.write("next-in.json", next_input)
         self.write("next-view.json", view)
         return scope, next_input, view
+
+    def late_visit(self):
+        from copy import deepcopy
+        data = self.repeat()
+        scope, notes, view = deepcopy(data)
+        for item in (scope, notes, view):
+            item["run"].update(id="fourth", version="v4")
+        for i, (film, row) in enumerate(zip(notes["films"], view["rows"])):
+            name = ("E.mp4", "F.mp4")[i]
+            row["recording"] = name
+            film.update(recording=name, run_id="fourth", version="v4", session=name,
+                        sha256=delivery.file_hash(self.root / name), started_at="2025-06-18T12:00:00+01:00")
+        notes["scope_sha256"] = delivery.file_hash(self.write("late.json", scope))
+        self.write("late-in.json", notes)
+        self.write("late-view.json", view)
+        extra = self.write("later.json", dict(previous_scope_sha256=self.candidate["scope_sha256"],
+                           scope_sha256=notes["scope_sha256"], scope="late.json", candidate="late-in.json",
+                           view="late-view.json", run_id="fourth", rows=2))
+        self.args.repeat = [self.args.repeat, extra]
+        self.args.rows = 6
+        return data, (scope, notes, view)
+
+    def test_same_release_can_show_a_later_event_but_cannot_hide_a_switch(self):
+        scope, data, view = self.repeat()
+        for item in scope, data, view:
+            item["run"]["version"] = "v2"
+        for film in data["films"]:
+            film["version"] = "v2"
+        plan = json.loads(self.args.repeat.read_text())
+        digest = delivery.file_hash(self.write("next.json", scope))
+        self.write("repeat.json", dict(plan, scope_sha256=digest))
+        self.write("next-in.json", dict(data, scope_sha256=digest))
+        self.write("next-view.json", view)
+        result, _ = publish_report.join(self.args)
+        self.assertEqual(len(result["sources"]), 2)
+        self.assertEqual({row["version"] for row in result["rows"]}, {"v2"})
+        self.candidate["films"][0]["release_changes"] = [{"at": .03, "version": "v3"}]
+        self.sync()
+        with self.assertRaisesRegex(ValueError, "replacement"):
+            publish_report.join(self.args)
+
+    def test_returns_do_not_mix_singletons_across_visits(self):
+        (_, first, _), (_, second, _) = self.late_visit()
+        first["films"][0]["release_changes"] = [{"at": .03, "version": "v5"}]
+        second["films"][1]["release_changes"] = [{"at": .03, "version": "v5"}]
+        self.write("next-in.json", first)
+        self.write("late-in.json", second)
+        with self.assertRaisesRegex(ValueError, "both return observations"):
+            publish_report.join(self.args)
+
+    def test_later_observations_have_new_sessions_and_ordered_times(self):
+        _, (_, notes, _) = self.late_visit()
+        for change in (dict(session="A"), dict(session="D.mp4"),
+                       dict(started_at="2025-06-18T10:30:00+01:00")):
+            with self.subTest(change=change), patch.dict(notes["films"][0], change):
+                self.write("late-in.json", notes)
+                with self.assertRaisesRegex(ValueError, "reuse|must start"):
+                    publish_report.join(self.args)
+        self.args.repeat[1] = self.args.repeat[0]
+        with self.assertRaisesRegex(ValueError, "own run"):
+            publish_report.join(self.args)
+
+    @unittest.skipUnless(os.getenv("MINER_BROWSER"), "Set MINER_BROWSER for real offline playback")
+    def test_multiple_returns_appear_in_one_verified_table(self):
+        self.late_visit()
+        result = publish_report.publish(self.args)
+        self.assertEqual(result["repeat"]["id"], "third")
+        self.assertEqual([run["id"] for run in result["repeats"]], ["third", "fourth"])
+        self.assertEqual([r["run_id"] for r in result["rows"]], ["second"]*2 + ["third"]*2 + ["fourth"]*2)
+        self.assertEqual(len({r["key"] for r in result["rows"]}), 6)
+        self.assertEqual(len({r["clip_sha256"] for r in result["rows"]}), 6)
 
     def test_switch_cannot_be_silently_published(self):
         self.candidate["films"][0]["release_changes"] = [{"at": .4, "version": "v3"}]

@@ -113,3 +113,9 @@ For one table, use the original regression command with the **combined** count i
 ```
 
 Both sets are checked independently. Each affected task retains both original observations and both new observations. The table identifies original footage after a switch separately. The receipt preserves the run and version of every row. Use the main title and explanation to cover the entire visit.
+
+### When a later event becomes visible
+
+If a relevant event first appears after the handover, give each operator the same neutral task again in a fresh session. Freeze the applicable subset against the original assignment before recording. A later event can happen without a release change. If the original film shows a switch, the first return must still match that replacement version. Keep the earlier window and its limits in the table. Describe when each observation was made. A later event cannot establish what was on screen earlier.
+
+Add another `--repeat later/visit.json` in chronological order to the same command and count the additional rows in `--rows`. Each plan points to its own folder and uses the digest of the **original** scope for `previous_scope_sha256`. Each visit has a unique run ID. Cases, environment, operator labels and business date must still match. Sessions and recordings cannot be reused across visits. A single observation from one visit cannot complete a pair on another. The receipt preserves each run and the version attached to each clip.
