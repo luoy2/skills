@@ -35,7 +35,7 @@ python3 "$S/scripts/render_review.py" --operator operator-report.html \
 
 `--drafts` is optional and takes a new folder each time. `index.json` lists title, rows and text hash; the other files are the Markdown texts, one per ticket. Keep the HTML in the folder of the original table, so that the relative paths to films and screenshots hold. The script reuses only the data and embedded clips of the original table and puts them in the bundled template. Check row numbers, player, evidence, grouping of drafts, downloads and the narrow view.
 
-Then build the phone report from the same `review.json` and ask for the approval, as in the [contract](report-contract.md). Without permission the delivery ends here.
+Publish with [verified delivery](verified-delivery.md) using `--kind investigation`, the verified operator table and the same review JSON. Only add a phone copy on request. Ask for the approval described in the [contract](report-contract.md). Without permission the delivery ends here.
 
 ## After the approval
 
@@ -51,4 +51,4 @@ python3 "$S/scripts/render_review.py" --operator operator-report.html --review r
   --receipts receipts.json --offer phone-report.offer.json --output filed-report.html
 ```
 
-`render_phone_report.py` takes the same `--receipts` and `--offer`, and then shows what was opened in place of the approval.
+For the delivered filing version run the investigation publisher with the applicable read-back arguments. `render_phone_report.py` takes the same `--receipts` and `--offer`, and then shows what was opened in place of the approval.

@@ -23,6 +23,12 @@ jobs:
           fi
           command -v ffmpeg
           command -v ffprobe
+      - name: Check report playback in the runner's Chrome
+        run: |
+          chrome=$(command -v google-chrome)
+          npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/mbm" playwright-core@1.58.2
+          echo "MINER_BROWSER=$chrome" >> "$GITHUB_ENV"
+          echo "NODE_PATH=$RUNNER_TEMP/mbm/node_modules" >> "$GITHUB_ENV"
       # tests/integration/ holds the cases that start a process (git, grep, node or a child
       # python); the rest run in one process. This job runs both.
       - run: uvx --python 3.12 pytest==9.1.1 -q -rs tests

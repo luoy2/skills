@@ -191,12 +191,12 @@ def legacy_details(brief, words):
     return [[words[key], brief[key]] for key in fields if brief.get(key)]
 
 
-def prepare(args):
+def prepare(args, inputs=None):
     """Validate the whole frozen scope before encoding the first clip or touching the published file."""
     candidate = args.candidate.resolve()
     root = (args.evidence_root or candidate.parent).resolve()
     out = args.output.resolve()
-    scope, ledger, view = read(args.scope), read(candidate), read(args.view)
+    scope, ledger, view = inputs or (read(args.scope), read(candidate), read(args.view))
     if not isinstance(scope, dict) or not isinstance(view, dict):
         raise TypeError("Scope and view must be objects")
     required = unique(scope["cases"], "scope")
@@ -344,6 +344,13 @@ def safe_json(data):
 def write_report(report, clips, out):
     words = labels(report["lang"])
     page = TEMPLATE.read_text(encoding="utf-8")
+    if report.get("regression"):
+        words.update(finding=words["observation"], effect_on_task=words["outcome"],
+                     table=words["regression_table"], search_hint=words["search_evidence"])
+    if report.get("inlineOnly"):
+        words["clip_failed"] = words["inline_error"]
+        # The portable edition keeps the same light table even on a dark desktop.
+        page = page.replace("<html ", '<html data-theme="light" ', 1)
     if "review" in report:
         for name in ("css", "js"):
             extra = (TEMPLATE.parent / f"review.{name}").read_text(encoding="utf-8")
@@ -382,15 +389,14 @@ def save(page, out):
         tmp_path.unlink(missing_ok=True)
 
 
-def build(args):
-    report, intervals, video_count, case_count = prepare(args)
-    out = args.output.resolve()
+def pack(intervals, crop_top):
+    """Encode each interval once. Never export a clean check in the operator table."""
     clips, dedup = {}, {}
     with tempfile.TemporaryDirectory() as tmp:
         for row, path, a, b, crop in intervals:
             ident = path, a, b, tuple(crop or [])
             if ident not in dedup:
-                data = encode(path, a, b, Path(tmp) / "clip.mp4", args.crop_top, crop)
+                data = encode(path, a, b, Path(tmp) / "clip.mp4", crop_top, crop)
                 if row is None:
                     continue
                 code = str(len(clips) + 1)
@@ -398,6 +404,13 @@ def build(args):
                 dedup[ident] = code
             if row is not None:
                 row["clip"] = dedup[ident]
+    return clips
+
+
+def build(args):
+    report, intervals, video_count, case_count = prepare(args)
+    out = args.output.resolve()
+    clips = pack(intervals, args.crop_top)
     write_report(report, clips, out)
     print(
         f"{out} · {case_count} cases · {len(report['rows'])} rows · {len(clips)} embedded clips · {video_count} recordings"

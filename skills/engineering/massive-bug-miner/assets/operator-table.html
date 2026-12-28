@@ -81,6 +81,7 @@ tr.entry{cursor:pointer;scroll-margin-top:calc(var(--bar) + var(--head))}
 .headline{font-weight:560;color:var(--text);line-height:1.55}
 .effect{color:var(--dim);font-size:13px;line-height:1.65}
 .status{gap:7px;white-space:nowrap;font-size:12px;color:var(--soft);font-weight:500}
+.status.origin{white-space:normal;overflow-wrap:anywhere}
 .status:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
 .origin{color:var(--origin)}.origin.s2{color:var(--blue)}.origin.s3{color:var(--dim)}
 .play{font-family:inherit;height:32px;font-size:13px;font-weight:530;gap:7px;color:var(--blue);border:1px solid transparent;background:var(--wash);padding-inline:10px;min-width:122px}
@@ -184,8 +185,8 @@ body:has(.screen.wide){overflow:hidden}
   .screen{border-radius:5px}.notes h2{display:none}.endline{padding:12px 15px}.tools{gap:8px}
 }
 @media(prefers-color-scheme:dark){
-  :root{color-scheme:dark;--page:#10141b;--paper:#181e27;--subtle:#212935;--text:#ecf0f7;--dim:#c2ccd9;--soft:#a3afbf;--rule:#2c3543;--line:#424e60;--blue:#92baff;--wash:#223552;--hover:#1b2533;--active:#20304a;--origin:#7ad9bf;--alarm:#f1b769}
-  .play:not(:disabled):hover,.play[aria-expanded=true],.play[aria-expanded=true]:hover{color:#11233e}
+  :root:not([data-theme="light"]){color-scheme:dark;--page:#10141b;--paper:#181e27;--subtle:#212935;--text:#ecf0f7;--dim:#c2ccd9;--soft:#a3afbf;--rule:#2c3543;--line:#424e60;--blue:#92baff;--wash:#223552;--hover:#1b2533;--active:#20304a;--origin:#7ad9bf;--alarm:#f1b769}
+  :root:not([data-theme="light"]) .play:is(:not(:disabled):hover,[aria-expanded=true]){color:#11233e}
 }
 @media print{
   .filters,.play,.reveal,.info button,.endline{display:none!important}main{width:100%;padding:0}
@@ -446,6 +447,7 @@ function openRow(i){
   };
   put('ref',[labels[row.kind],row.area||row.task,say('in_recording',{span:span(row)})].filter(Boolean).join('  /  '));
   $('ref').title=say('original_id',{id:row.key});
+  $('whole').hidden=!!report.inlineOnly;
   $('segment').textContent=say(row.cropped?'segment_cropped':'segment');
   put('event',row.headline);
   put('detail',row.detail);

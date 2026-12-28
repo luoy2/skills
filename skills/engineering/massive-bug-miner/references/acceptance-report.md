@@ -5,6 +5,10 @@ of your own ([report contract](report-contract.md)). The table contains only obs
 relevant clip directly under its row. Readers can filter by source, search,
 sort, jump to the keyframe, expand the player and switch to the full recording.
 
+For publication and paired regressions, begin with [verified delivery](verified-delivery.md).
+The minimal examples below describe private rendering. The portable edition includes
+only embedded, reviewed clips and no links to local screenshots or full recordings.
+
 ## 1. Fix the scope before testing
 
 Write a separate `operator-scope.json`. Keep its original IDs through every
@@ -113,7 +117,7 @@ Play every row in the staged file. Check the event, timestamps, legibility,
 keyframe, seek, playback speed, full recording alignment, screenshot access,
 source filters, keyboard controls, mobile playback and playback from a detached
 copy. Every inline clip must remain usable without the recording directory
-or a network connection. Publish by replacing the file only after this check.
+or a network connection. Publish from the reviewed inputs with `publish_report.py`. Retain its verification receipt alongside the table.
 
 The notes summarize the represented user, product context, competitor habit,
 goal, time window and environments. State any simulation boundary plainly.

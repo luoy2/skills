@@ -1,4 +1,4 @@
 interface:
   display_name: "Massive Bug Miner"
   short_description: "Record user friction, investigate and draft issues"
-  default_prompt: "Use $massive-bug-miner. Ask only if something essential is missing, then try the product the way its users would, film what gets in the way, investigate it separately, and deliver the report and draft tickets. Open tickets only after I approve them. Answer in my language."
+  default_prompt: "Use $massive-bug-miner. Ask only if something essential is missing, then try the product the way its users would, film what gets in the way, investigate it separately, and publish the verified inline-video table. Use two independent operators for a regression. Prepare tickets only when in scope. Open tickets only after I approve them. Answer in my language."
