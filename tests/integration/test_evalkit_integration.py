@@ -75,6 +75,24 @@ def test_an_overlay_replaces_instruction_files_inside_the_snapshot_commit(kit, m
     assert set(kit.overlay_files()) == {"AGENTS.md", "docs/process.md"}
 
 
+def test_the_evals_own_files_stay_out_of_a_snapshot_taken_after_them(kit, monkeypatch, tmp_path):
+    """Cases committed in the evaluated repository put the shared markers into every later snapshot."""
+    repo = tmp_path / "repo"
+    (repo / "eval" / "cases").mkdir(parents=True)
+    (repo / "eval" / "cases" / "common.json").write_text("LEAK-MARKER\n", encoding="utf-8")
+    (repo / "evaluate.py").write_text("x = 1\n", encoding="utf-8")
+    _git(repo, "init", "-q")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "base")
+    monkeypatch.setattr(kit, "REPO", repo)
+    case = {"snapshot": _git(repo, "rev-parse", "HEAD")}
+    assert kit.leak_hits([kit.prepare_snapshot(case, tmp_path / "run")], ["LEAK-MARKER"])
+    monkeypatch.setattr(kit, "SNAPSHOT_EXCLUDE", ("eval", "docs/not-there-yet"))
+    wt = kit.prepare_snapshot(case, tmp_path / "run")
+    assert kit.leak_hits([wt], ["LEAK-MARKER"]) == []
+    assert not (wt / "eval").exists() and (wt / "evaluate.py").exists()
+
+
 def test_a_shared_plan_is_not_leak_checked_but_its_marker_hits_are_recorded(kit, monkeypatch, tmp_path):
     """An isolated planner may name the fix's test file by the repository's convention; that is no leak."""
     monkeypatch.setattr(kit, "SCRATCH_ROOT", tmp_path / "scratch")
